@@ -12,6 +12,13 @@ on:
           - plugins
           - docker
           - caddy
+          - system
+      target:
+        description: "Välj en värd för uppgradering. Alla värdar kan endast inventeras."
+        type: choice
+        required: true
+        default: all
+        options: [all, app2, app1, proxy]
 
 permissions:
   contents: read
@@ -24,30 +31,32 @@ jobs:
   packages:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y sshpass
+      - run: exit 2
+        if: inputs.target == 'all' && inputs.operation != 'inventory'
+      - name: Appserver2
+        if: inputs.target == 'app2' || inputs.target == 'all'
+        env:
+          SSHPASS: ${{ secrets.APPSERVER2_SSH_PASSWORD }}
+          OPERATION: ${{ inputs.operation }}
+        run: bash deploy/maintain-host.sh app2 207.2.123.192
       - name: Appserver1
-        if: inputs.operation != 'caddy'
+        if: inputs.target == 'app1' || inputs.target == 'all'
         env:
           SSHPASS: ${{ secrets.APPSERVER1_SSH_PASSWORD }}
           OPERATION: ${{ inputs.operation }}
-        run: |
-          case "$OPERATION" in inventory|docker|plugins) ;; *) exit 2 ;; esac
-          sshpass -e ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 root@82.197.73.183 \
-            "bash -s -- $OPERATION" < deploy/components.sh
+        run: bash deploy/maintain-host.sh app1 82.197.73.183
       - name: Proxy-LB
-        if: inputs.operation == 'caddy' || inputs.operation == 'inventory'
+        if: inputs.target == 'proxy' || inputs.target == 'all'
         env:
           SSHPASS: ${{ secrets.PROXY_LB_SSH_PASSWORD }}
           OPERATION: ${{ inputs.operation }}
-        run: |
-          case "$OPERATION" in inventory|caddy) ;; *) exit 2 ;; esac
-          sshpass -e ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 root@103.177.249.207 \
-            "bash -s -- $OPERATION proxy" < deploy/components.sh
+        run: bash deploy/maintain-host.sh proxy 103.177.249.207
       - name: Kontrollera HTTPS efter underhåll
         if: always()
         run: |

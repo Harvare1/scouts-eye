@@ -27,6 +27,7 @@ jobs:
           package-manager-cache: false
       - run: node --test tests/report-rules.test.mjs
       - run: bash -n deploy/components.sh
+      - run: bash -n deploy/maintain-host.sh
       - run: docker build --pull --tag andrablicken:test .
       - name: Testa den byggda containern som appanvändaren
         run: |
