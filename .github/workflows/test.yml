@@ -26,6 +26,7 @@ jobs:
           node-version: "26.15.0"
           package-manager-cache: false
       - run: node --test tests/report-rules.test.mjs
+      - run: bash -n deploy/components.sh
       - run: docker build --pull --tag andrablicken:test .
       - name: Testa den byggda containern som appanvändaren
         run: |

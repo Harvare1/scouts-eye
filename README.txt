@@ -5,7 +5,7 @@ Detta är en körbar webbapplikation med konto, databas, matchuppdrag,
 rapportredigering, PDF-export, uppladdningar, klubbvy och minikurs.
 
 STARTA PÅ WINDOWS
-1. Installera Python 3.11 eller senare om det inte finns.
+1. Använd Python 3.15.3 för samma version som i produktion.
 2. Packa upp ZIP-filen i en egen mapp.
 3. Dubbelklicka på starta_windows.bat.
 4. Gå till http://127.0.0.1:8000 i webbläsaren.

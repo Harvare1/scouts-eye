@@ -4,6 +4,8 @@ Andrablicken är en svensk pilotplattform för fotbollsscouting. Den samlar klub
 
 Serverroller, trafikflöde och GitHub Actions beskrivs med diagram i [docs/ARKITEKTUR.md](docs/ARKITEKTUR.md).
 
+Se [komponentlistan](docs/KOMPONENTER.md) för versioner, beroenden och uppdateringsrutiner.
+
 ## Lokal utveckling
 
 ```sh
@@ -31,7 +33,7 @@ Tidsangivelser i observationsfält (till exempel `23:40` eller `minut 23`), avsa
 
 Servern kontrollerar inlämningen även utan JavaScript. Spelarrapporter kräver rekommendation och motståndarrapporter kräver rekommendation eller slutsats. Academy har egna strängare krav, inklusive fem olika tidsstämplar i formatet `23:40`. Om innehållskraven inte uppfylls sparas rapporten som utkast. Före inlämningen sparas ändringar som vanligt med **Spara utkast**.
 
-Kör regeltesterna med `node --test tests/report-rules.test.mjs` (Node.js 22.12 eller senare) utöver Python-testerna ovan. Node behövs endast för tester. Vid ändrade inlämningsregler ska båda testsviterna och reglerna i `app.py` och `static/report-rules.js` följas åt.
+Kör regeltesterna med `node --test tests/report-rules.test.mjs` (Node.js 26 LTS i CI) utöver Python-testerna ovan. Node behövs endast för tester. Vid ändrade inlämningsregler ska båda testsviterna och reglerna i `app.py` och `static/report-rules.js` följas åt.
 
 ## Produktionskonfiguration
 
