@@ -84,7 +84,10 @@ def editor_chapters(kind):
                 else:
                     seen.add(key);editable.append((key,fields.get(key,key)))
             rendered.append({'heading':heading,'fields':editable,'references':references})
-        chapters.append({'key':f'chapter_{index:02d}','title':title,'questions':rendered})
+        # Include fields reused from earlier chapters when checking empty PDF sections.
+        keys_for_page = [key for _, *keys in questions for key in keys]
+        chapters.append({'key':f'chapter_{index:02d}','title':title,'questions':rendered,
+                         'field_keys':keys_for_page})
     return chapters
 
 def _clamp(value):return max(0,min(1,float(value)))
@@ -144,6 +147,8 @@ def normalize_username(value):
 
 def init_db():
     with db() as con:
+        # SQLite can only switch journal modes before migrations start writing.
+        con.execute('PRAGMA journal_mode=WAL').fetchone()
         con.executescript('''
         CREATE TABLE IF NOT EXISTS clubs(id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
         CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL,username TEXT,email TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('admin','scout','club')),club_id INTEGER REFERENCES clubs(id));
@@ -190,7 +195,6 @@ def init_db():
             con.execute('UPDATE users SET username=? WHERE id=?',(candidate,existing['id']))
             used_usernames.add(candidate)
         con.execute('CREATE UNIQUE INDEX IF NOT EXISTS users_username_nocase ON users(username COLLATE NOCASE)')
-        con.execute('PRAGMA journal_mode=WAL')
         count=con.execute('SELECT COUNT(*) AS c FROM users').fetchone()['c']
         if not count and SEED_DEMO:
             con.execute('INSERT INTO clubs(name) VALUES (?)',('Demo IF',))
@@ -764,25 +768,27 @@ async def save_report(request:Request,rid:int):
     raw_tactics=str(form.get('tactics','{}'))[:120000]
     payload['tactics']=json.dumps(normalize_tactics(raw_tactics),separators=(',',':'))
     action=str(form.get('action','save'))
-    if action=='submit' and not any(payload.get(k) for k in ('recommendation','summary')):
-        notice(request,'Skriv en rekommendation eller slutsats innan du skickar in rapporten.')
-        return go(f'/reports/{rid}/edit')
     with db() as con:exam=con.execute('SELECT id,enrollment_id FROM academy_examinations WHERE report_id=?',(rid,)).fetchone()
-    exam_issues=_academy_exam_issues(kind,payload) if exam and action=='submit' else []
-    status='submitted' if action=='submit' else 'draft'
-    if exam_issues:status='draft'
+    issues=[]
+    if action=='submit':
+        if exam:
+            issues=_academy_exam_issues(kind,payload)
+        elif not (payload.get('recommendation') or payload.get('summary')):
+            issues.append('Skriv en rekommendation eller slutsats.' if kind=='opposition' else 'Skriv en rekommendation.')
+    status='submitted' if action=='submit' and not issues else 'draft'
     now=datetime.now().isoformat(timespec='minutes')
     with db() as con:
-        con.execute('UPDATE reports SET payload=?,status=?,review_note=?,updated_at=? WHERE id=?',(json.dumps(payload,ensure_ascii=False),status,'',now,rid))
+        review_note=r['review_note'] if issues else ''
+        con.execute('UPDATE reports SET payload=?,status=?,review_note=?,updated_at=? WHERE id=?',(json.dumps(payload,ensure_ascii=False),status,review_note,now,rid))
         if exam and action=='submit':
-            if exam_issues:
-                academy_audit(con,u['id'],'examination_validation_failed','academy_examination',exam['id'],{'report_id':rid,'issues':exam_issues})
+            if issues:
+                academy_audit(con,u['id'],'examination_validation_failed','academy_examination',exam['id'],{'report_id':rid,'issues':issues})
             else:
                 con.execute("UPDATE academy_examinations SET status='submitted',submitted_at=? WHERE id=?",(now,exam['id']))
                 con.execute("UPDATE academy_enrollments SET status='submitted' WHERE id=?",(exam['enrollment_id'],))
                 academy_audit(con,u['id'],'examination_submitted','academy_examination',exam['id'],{'report_id':rid})
-    if exam_issues:
-        notice(request,'Rapporten sparades, men kan inte skickas in ännu: '+' '.join(exam_issues))
+    if issues:
+        notice(request,'Rapporten sparades, men kan inte skickas in ännu: '+' '.join(issues))
         return go(f'/reports/{rid}/edit')
     notice(request,'Rapporten skickades för granskning.' if action=='submit' else 'Utkastet sparades.')
     return go(f'/reports/{rid}' if action=='submit' else f'/reports/{rid}/edit')

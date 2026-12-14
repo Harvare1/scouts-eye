@@ -23,6 +23,16 @@ ANDRABLICKEN_DEMO_PASSWORD='välj-ett-lokalt-lösenord' \
 
 Demokonton kan aldrig aktiveras när `ANDRABLICKEN_ENV=production`.
 
+## Rapportkontroll
+
+I rapporteditorn visar **Visa detaljer** vilka inlämningskrav som återstår. Välj en rad för att gå till fältet. Procenten räknar ifyllda textfält, inklusive förifyllda uppgifter, en gång vardera. Återanvända fält och ritade taktiktavlor räknas som innehåll när tomma kapitel identifieras. Kontrollen skickar inga egna nätverksanrop och kräver ingen API-nyckel, databasändring eller ny serverkonfiguration.
+
+Tidsangivelser i observationsfält (till exempel `23:40` eller `minut 23`), avsaknad av tavlor och upprepad text är råd. Dubblettkontrollen jämför hela textområden med minst 20 tecken och bortser från skillnader i blanksteg och skiftläge. Den bedömer inte om en uppgift stämmer. Granska rapporten manuellt före leverans.
+
+Servern kontrollerar inlämningen även utan JavaScript. Spelarrapporter kräver rekommendation och motståndarrapporter kräver rekommendation eller slutsats. Academy har egna strängare krav, inklusive fem olika tidsstämplar i formatet `23:40`. Om innehållskraven inte uppfylls sparas rapporten som utkast. Före inlämningen sparas ändringar som vanligt med **Spara utkast**.
+
+Kör regeltesterna med `node --test tests/report-rules.test.mjs` (Node.js 22.12 eller senare) utöver Python-testerna ovan. Node behövs endast för tester. Vid ändrade inlämningsregler ska båda testsviterna och reglerna i `app.py` och `static/report-rules.js` följas åt.
+
 ## Produktionskonfiguration
 
 Den hostade pilotmiljön kräver:

@@ -3,6 +3,7 @@ import json
 import re
 import sys
 
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -148,3 +149,39 @@ def test_player_report_asks_how_player_fits_scouted_club(monkeypatch, tmp_path):
         editor = scout.get(f"/reports/{report_id}/edit")
         assert "Passform i laget som scoutingen görs för" in editor.text
         assert 'name="club_fit"' in editor.text
+
+
+@pytest.mark.parametrize("kind", ["player", "opposition"])
+def test_report_check_and_incomplete_submission_keep_draft(monkeypatch, tmp_path, kind):
+    module = load_application(monkeypatch, tmp_path)
+    with module.db() as connection:
+        aid = connection.execute(
+            "SELECT id FROM assignments WHERE scout_id IS NOT NULL LIMIT 1"
+        ).fetchone()["id"]
+    with TestClient(module.app) as scout:
+        login(scout, "scout")
+        rid = create_report(scout, aid, kind)
+        url = f"/reports/{rid}"
+        editor = scout.get(url + "/edit")
+        assert 'id="report-check"' in editor.text and 'data-exam="no"' in editor.text
+        assert '/static/report-check.js' in editor.text
+        assert 'data-evidence' in editor.text
+        for chapter in module.editor_chapters(kind):
+            assert f'data-fields="{" ".join(chapter["field_keys"])}"' in editor.text
+        assert editor.text.count('name="recommendation"') == 1
+        assert editor.text.count('data-fields="') == (7 if kind == "player" else 15)
+        if kind == "opposition":
+            assert 'data-fields="strengths weaknesses game_context"' in editor.text
+        board = {"chapter_02": {"markers": [{"x": 0.4, "y": 0.3, "team": "b"}]}}
+        data = {"action": "submit", "csrf": csrf_from(editor), "recommendation": " ",
+                "game_context": "23:40 – lång boll", "tactics": json.dumps(board)}
+        blocked = scout.post(url + "/save", data=data)
+        assert "Rapporten sparades, men" in blocked.text
+        assert data["game_context"] in blocked.text
+        draft = module.fetch_report(rid)
+        assert draft["status"] == "draft"
+        assert json.loads(json.loads(draft["payload"])["tactics"])["chapter_02"]["markers"]
+        data["summary" if kind == "opposition" else "recommendation"] = "Följ upp."
+        data["csrf"] = csrf_from(blocked)
+        scout.post(url + "/save", data=data)
+        assert module.fetch_report(rid)["status"] == "submitted"

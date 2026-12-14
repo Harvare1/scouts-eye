@@ -25,6 +25,15 @@ def load_application(monkeypatch, tmp_path):
     return importlib.import_module("app")
 
 
+def test_production_restart_keeps_existing_admin_and_enables_wal(monkeypatch, tmp_path):
+    module = load_application(monkeypatch, tmp_path)
+    monkeypatch.delenv("ANDRABLICKEN_BOOTSTRAP_ADMIN_PASSWORD")
+    module.init_db()
+    with module.db() as connection:
+        assert connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert connection.execute("SELECT COUNT(*) FROM users WHERE role='admin'").fetchone()[0] == 1
+
+
 def csrf_from(response):
     match = re.search(r'name="csrf" value="([^"]+)"', response.text)
     assert match
