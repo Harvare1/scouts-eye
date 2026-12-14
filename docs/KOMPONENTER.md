@@ -56,3 +56,9 @@ GitHub Actions-flödet **Andrablicken components** körs manuellt från main och
 - `system` uppdaterar Ubuntu 24.04 inom samma LTS-version inklusive tillgängliga paket för Docker eller Caddy. Det tillåter nya beroenden och behåller lokala konfigurationsfiler. Om Ubuntu begär omstart kontrolleras SSH-konfigurationen och tjänstens autostart före omstarten. Flödet väntar på ett nytt boot-id och kontrollerar tjänsterna igen. På appservrarna sparas ID för körande containrar före underhåll så att de kan startas igen. Undvik samtidiga manuella containerändringar.
 
 Kör inventeringen igen efter en uppdatering och jämför installerade versioner med de som faktiskt körs. Offentlig hälsokontroll körs efter varje jobb. Flödet gör ingen automatisk nedgradering av serverpaket.
+
+### Lokal återställningskopia
+
+Före `system` på app1 kopierar värdens Python 3 databasen med SQLite Backup API, kör `integrity_check` och kopierar de CV:n och bilagor som kopian refererar till. Fel stoppar underhållet. De två senaste lyckade kopiorna finns under `/var/backups/andrablicken-maintenance` som `before-system` och `previous`. De är åtkomliga för root och stannar på samma server. Tänk på att de innehåller personuppgifter även efter att en fil har bytts ut i appen. Detta täcker varken förlust av värden eller ändringar efter senaste underhåll.
+
+Vid återställning kontrolleras kopian först i en separat katalog. Stoppa appen, bevara nuvarande datakatalog separat och återställ hela den valda kopian i en ny tom datakatalog med ägare 10001:10001. Blanda aldrig in gamla WAL-filer. Starta appen och kontrollera hälsa, inloggning och bilagor innan den gamla katalogen tas ur bruk. Driftinställningar i runtime.env ingår inte i kopian.
