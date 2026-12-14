@@ -12,6 +12,9 @@ remote() {
 echo "Checking: $role"
 if [[ "$OPERATION" == system ]]; then
   before=$(remote cat /proc/sys/kernel/random/boot_id)
+  if [[ "$role" == app1 ]]; then
+    remote 'python3 -I -' < deploy/snapshot.py
+  fi
 fi
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
