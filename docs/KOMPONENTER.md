@@ -2,6 +2,16 @@
 
 Inventering 14 december 2026. Listan omfattar appens direkta och indirekta Python-paket, webbläsarkod, testverktyg samt de tjänster som driver den aktiva sajten. Versionsnumren för byggmiljön finns i [Dockerfile](../Dockerfile) och [testflödet](../.github/workflows/test.yml). Enskilda systembibliotek, firmware och inaktiva servrar ingår inte.
 
+## Servermiljö
+
+| Värd | Uppgift | Installerade versioner |
+| --- | --- | --- |
+| [Appserver1](https://github.com/Harvare1/scouts-eye/actions/runs/49257897882) | Aktiv app och datavolym | Ubuntu 24.04.5 LTS, Linux 6.8.0-155-generic, Docker Engine och CLI 29.10.2 |
+| [Appserver2](https://github.com/Harvare1/scouts-eye/actions/runs/49257250537) | Reserv för Andrablicken, kör andra tjänster | Ubuntu 24.04.5 LTS, Linux 6.8.0-155-generic, Docker Engine och CLI 29.10.2 |
+| [Proxy-LB](https://github.com/Harvare1/scouts-eye/actions/runs/49258591880) | Tar emot HTTPS och leder trafiken till Appserver1 | Ubuntu 24.04.5 LTS, Linux 6.8.0-155-generic, [Caddy 2.11.9](https://github.com/Harvare1/scouts-eye/actions/runs/49256915574) |
+
+Båda appservrarna använder Docker Compose 5.8.1, Buildx 0.39.1 och containerd.io 2.4.3. Se [inventeringen efter omstart](https://github.com/Harvare1/scouts-eye/actions/runs/49259046941). Docker Live Restore är avstängt. Underhåll kan därför ge avbrott även för andra tjänster. Appserver2 övertar inte automatiskt driften om Appserver1 går ner.
+
 ## App och lagring
 
 | Uppgift | Komponenter |

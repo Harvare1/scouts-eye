@@ -64,6 +64,8 @@ PDF-bilagor sparas under data/uploads. De kan bara nås via portalkontroller.
 Radera INTE data-mappen om du vill behålla sparade rapporter.
 
 Teknisk stack: Python, FastAPI, SQLite, Jinja2, ReportLab.
+Se docs/KOMPONENTER.md för versioner, serverunderhåll och återställning.
+Se docs/ARKITEKTUR.md för produktionsmiljön och serverrollerna.
 Kontakt för projektet: malte@soldalen.nu
 
 KURSPLAN

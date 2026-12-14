@@ -8,7 +8,7 @@ Detta repo kommer från en fungerande **lokal pilot**, inte en produktionsklar t
 
 Teknikstack:
 - Python, FastAPI, Jinja2
-- SQLite för lokal testning
+- SQLite lokalt och i den driftsatta piloten på Appserver1. Appserver2 tar ingen trafik för Andrablicken. Se [serverroller](docs/ARKITEKTUR.md) och [komponentversioner](docs/KOMPONENTER.md).
 - ReportLab för PDF
 - Statiska HTML/CSS/JavaScript, bland annat en digital taktiktavla
 - `app.py` – applikation, användarroller, lag, uppdrag, ansökningar, rapporter, kursdemo
