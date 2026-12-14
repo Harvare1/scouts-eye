@@ -48,10 +48,11 @@ En ny appimage uppdaterar inte Docker eller Caddy på värdarna. Kontrollera tj�
 
 ### Underhåll av värdarna
 
-GitHub Actions-flödet **Andrablicken components** körs manuellt från main och delar kö med produktionsflödet. Standardvalet `inventory` läser versioner och uppdaterar APT:s paketlistor. Det installerar inga paket. Kontrollera utdata och planera ett servicefönster vid delad drift. Flödet tillåter enbart uppgradering av redan installerade paket ur serverns befintliga paketkällor och vägrar ta bort paket.
+GitHub Actions-flödet **Andrablicken components** körs manuellt från main och delar kö med produktionsflödet. Standardvalet `inventory` läser versioner och uppdaterar APT:s paketlistor. Det installerar inga paket. Kontrollera utdata och planera ett servicefönster vid delad drift. Välj en värd i taget för uppdatering. Börja med reserven app2, fortsätt med app1 och avsluta med proxy. Ingen uppdatering får ta bort paket.
 
 - `plugins` uppdaterar Compose och Buildx.
 - `docker` inkluderar även Docker Engine, klient och containerruntime. Andra containrar på samma värd kan påverkas.
-- `caddy` gäller HTTPS-proxyn. Även andra webbplatser på proxyn kan få ett avbrott.
+- `caddy` gäller HTTPS-proxyn. Även andra webbplatser på proxyn kan få ett avbrott. Vid nyckelförnyelse krävs samma primära fingeravtryck i befintlig och hämtad nyckel samt en giltig signatur på paketarkivets InRelease. Endast den separata nyckelringen för Caddy ändras.
+- `system` uppdaterar Ubuntu 24.04 inom samma LTS-version inklusive tillgängliga paket för Docker eller Caddy. Det tillåter nya beroenden och behåller lokala konfigurationsfiler. Om Ubuntu begär omstart kontrolleras SSH-konfigurationen och tjänstens autostart före omstarten. Flödet väntar på ett nytt boot-id och kontrollerar tjänsterna igen. På appservrarna sparas ID för körande containrar före underhåll så att de kan startas igen. Undvik samtidiga manuella containerändringar.
 
 Kör inventeringen igen efter en uppdatering och jämför installerade versioner med de som faktiskt körs. Offentlig hälsokontroll körs efter varje jobb. Flödet gör ingen automatisk nedgradering av serverpaket.
