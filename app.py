@@ -147,6 +147,8 @@ def normalize_username(value):
 
 def init_db():
     with db() as con:
+        # SQLite can only switch journal modes before migrations start writing.
+        con.execute('PRAGMA journal_mode=WAL').fetchone()
         con.executescript('''
         CREATE TABLE IF NOT EXISTS clubs(id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
         CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL,username TEXT,email TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('admin','scout','club')),club_id INTEGER REFERENCES clubs(id));
@@ -193,7 +195,6 @@ def init_db():
             con.execute('UPDATE users SET username=? WHERE id=?',(candidate,existing['id']))
             used_usernames.add(candidate)
         con.execute('CREATE UNIQUE INDEX IF NOT EXISTS users_username_nocase ON users(username COLLATE NOCASE)')
-        con.execute('PRAGMA journal_mode=WAL')
         count=con.execute('SELECT COUNT(*) AS c FROM users').fetchone()['c']
         if not count and SEED_DEMO:
             con.execute('INSERT INTO clubs(name) VALUES (?)',('Demo IF',))
