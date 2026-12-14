@@ -47,6 +47,7 @@ if PRODUCTION:
 app.add_middleware(SessionMiddleware,secret_key=SECRET,https_only=PRODUCTION,same_site='lax',session_cookie='andrablicken_session',max_age=60*60*8)
 app.mount('/static',StaticFiles(directory=ROOT/'static'),name='static')
 tmpl=Jinja2Templates(directory=str(ROOT/'templates'))
+tmpl.env.globals['portal_css_version']=hashlib.sha256((ROOT/'static'/'portal.css').read_bytes()).hexdigest()[:12]
 ACADEMY_STATUS_LABELS={
     'draft':'Påbörjad',
     'in_progress':'Pågår',

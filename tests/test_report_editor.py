@@ -1,3 +1,4 @@
+import hashlib
 import importlib
 import json
 import re
@@ -165,6 +166,11 @@ def test_report_check_and_incomplete_submission_keep_draft(monkeypatch, tmp_path
         editor = scout.get(url + "/edit")
         assert 'id="report-check"' in editor.text and 'data-exam="no"' in editor.text
         assert '/static/report-check.js' in editor.text
+        stylesheet = re.search(r'href="(/static/portal\.css\?v=([a-f0-9]{12}))"', editor.text)
+        assert stylesheet
+        css = scout.get(stylesheet[1])
+        assert b'.report-check' in css.content
+        assert hashlib.sha256(css.content).hexdigest()[:12] == stylesheet[2]
         assert 'data-evidence' in editor.text
         for chapter in module.editor_chapters(kind):
             assert f'data-fields="{" ".join(chapter["field_keys"])}"' in editor.text
