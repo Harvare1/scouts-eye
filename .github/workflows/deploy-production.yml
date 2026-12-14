@@ -12,15 +12,7 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-      - run: pip install --requirement requirements-dev.txt
-      - run: pytest -q
-      - run: docker build --tag andrablicken:test .
+    uses: ./.github/workflows/test.yml
 
   deploy-app:
     name: Deploy Andrablicken to appserver1
@@ -89,7 +81,7 @@ jobs:
           chmod 0600 "$runtime_env"
 
           docker compose --project-name andrablicken \
-            --file "$repository_dir/deploy/docker-compose.prod.yml" build
+            --file "$repository_dir/deploy/docker-compose.prod.yml" build --pull
           REMOTE
 
       - name: Bootstrap admin on an empty database
@@ -145,6 +137,17 @@ jobs:
           ufw allow from 103.177.249.207 to any port 8091 proto tcp \
             comment 'Andrablicken via Proxy-LB' >/dev/null
           docker compose --project-name andrablicken --file "$compose_file" ps
+          docker compose --project-name andrablicken --file "$compose_file" exec -T andrablicken \
+            python -c 'import platform, sqlite3, ssl; print(platform.python_version(), sqlite3.sqlite_version, ssl.OPENSSL_VERSION, platform.freedesktop_os_release()["PRETTY_NAME"])'
+          docker version --format 'Docker client {{.Client.Version}} server {{.Server.Version}}'
+          docker compose version
+          docker buildx version
+          if docker ps --format '{{.Label "com.docker.compose.project"}}' | grep -vx andrablicken >/dev/null; then
+            echo 'Docker also runs other workloads'
+          fi
+          if command -v dpkg-query >/dev/null; then
+            dpkg-query -W docker-ce docker-ce-cli docker.io docker-compose-plugin docker-compose-v2 docker-buildx-plugin containerd.io containerd runc 2>/dev/null || true
+          fi
           REMOTE
 
   switch-proxy:
@@ -156,7 +159,7 @@ jobs:
       SSHPASS: ${{ secrets.PROXY_LB_SSH_PASSWORD }}
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install SSH password helper
         run: |
           sudo apt-get update
@@ -213,6 +216,13 @@ jobs:
             exit 1
           fi
           systemctl is-active --quiet caddy
+          caddy version
+          if command -v dpkg-query >/dev/null; then
+            dpkg-query -W caddy 2>/dev/null || true
+          fi
+          if find /etc/caddy/sites -type f ! -name andrablicken.caddy -print -quit | grep -q .; then
+            echo 'Proxy has other site configurations'
+          fi
           REMOTE
 
       - name: Verify public Andrablicken on active DNS

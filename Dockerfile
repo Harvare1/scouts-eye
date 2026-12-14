@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM python:3.12-slim
+FROM python:3.15.3-slim-trixie@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
@@ -11,13 +11,14 @@ RUN groupadd --gid 10001 andrablicken \
 
 COPY requirements.txt .
 RUN --mount=type=secret,id=proxy_ca,required=false \
-    if [ -f /run/secrets/proxy_ca ]; then \
-      PIP_CERT=/run/secrets/proxy_ca pip install --no-cache-dir --requirement requirements.txt; \
-    else \
-      pip install --no-cache-dir --requirement requirements.txt; \
-    fi
+    if [ -f /run/secrets/proxy_ca ]; then export PIP_CERT=/run/secrets/proxy_ca; fi && \
+    python -m pip install --no-cache-dir --upgrade pip==26.3.1 && \
+    python -m pip install --no-cache-dir --only-binary=:all: --requirement requirements.txt && \
+    python -m pip check
 
-COPY --chown=andrablicken:andrablicken . .
+COPY *.py ./
+COPY static/ ./static/
+COPY templates/ ./templates/
 RUN install -d -o andrablicken -g andrablicken -m 0700 /app/data
 
 USER andrablicken
