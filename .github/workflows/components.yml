@@ -1,0 +1,55 @@
+name: Andrablicken components
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "Inventera eller uppgradera valda serverpaket. Docker och Caddy kan starta om."
+        type: choice
+        required: true
+        default: inventory
+        options:
+          - inventory
+          - plugins
+          - docker
+          - caddy
+
+permissions:
+  contents: read
+
+concurrency:
+  group: andrablicken-production
+  cancel-in-progress: false
+
+jobs:
+  packages:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y sshpass
+      - name: Appserver1
+        if: inputs.operation != 'caddy'
+        env:
+          SSHPASS: ${{ secrets.APPSERVER1_SSH_PASSWORD }}
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          case "$OPERATION" in inventory|docker|plugins) ;; *) exit 2 ;; esac
+          sshpass -e ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 root@82.197.73.183 \
+            "bash -s -- $OPERATION" < deploy/components.sh
+      - name: Proxy-LB
+        if: inputs.operation == 'caddy' || inputs.operation == 'inventory'
+        env:
+          SSHPASS: ${{ secrets.PROXY_LB_SSH_PASSWORD }}
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          case "$OPERATION" in inventory|caddy) ;; *) exit 2 ;; esac
+          sshpass -e ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 root@103.177.249.207 \
+            "bash -s -- $OPERATION proxy" < deploy/components.sh
+      - name: Kontrollera HTTPS efter underhåll
+        if: always()
+        run: |
+          curl -fsS --retry 12 --retry-all-errors --retry-delay 5 https://scouts-eye.knegare.eu/health \
+            | python3 -c 'import json,sys; assert json.load(sys.stdin)=={"status":"ok","mode":"production"}'

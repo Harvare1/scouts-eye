@@ -1,0 +1,57 @@
+# Komponenter i Andrablicken
+
+Inventering 14 december 2026. Listan omfattar appens direkta och indirekta Python-paket, webbläsarkod, testverktyg samt de tjänster som driver den aktiva sajten. Versionsnumren för byggmiljön finns i [Dockerfile](../Dockerfile) och [testflödet](../.github/workflows/test.yml). Enskilda systembibliotek, firmware och inaktiva servrar ingår inte.
+
+## App och lagring
+
+| Uppgift | Komponenter |
+| --- | --- |
+| Körmiljö | CPython 3.15.3, Debian 13 trixie slim, pip 26.3.1 |
+| Webbapp | FastAPI 0.168.0, Starlette 1.10.0, Uvicorn 0.56.0 |
+| Mallar och formulär | Jinja2 3.1.6, MarkupSafe 3.0.4, python-multipart 0.0.34 |
+| Sessioner och lösenord | itsdangerous 2.2.0 samt Pythonbiblioteken secrets, hmac och hashlib med PBKDF2 |
+| Databas | SQLite 3.46.1 via Pythons sqlite3, WAL-läge. Databas, CV och bilagor ligger i en beständig volym. |
+| Krypteringsbibliotek i containern | OpenSSL 3.5.10 |
+| PDF och bilder | ReportLab 5.1.3, Pillow 13.0.0, charset-normalizer 3.5.3 |
+| Datavalidering | Pydantic 2.14.4, pydantic-core 2.50.5, annotated-types 0.8.0 |
+| Typinformation och dokumentation | typing-extensions 4.16.0, typing-inspection 0.4.5, annotated-doc 0.0.7 |
+| Nätverk och kommandon | AnyIO 4.16.0, h11 0.16.0, idna 3.22, Click 8.5.1, Colorama 0.4.6 på Windows |
+| Gränssnitt för telemetri | opentelemetry-api 1.46.1 via FastAPI. Appen konfigurerar ingen separat exportör. |
+
+[requirements.txt](../requirements.txt) anger de exakta paketversionerna. Appkod finns i app.py, pdf_reports.py, academy_db.py och academy_content.py.
+
+## Webbläsare
+
+- HTML, CSS, JavaScript och Canvas. Landningssidan laddar Barlow Condensed och DM Sans från Google Fonts. Portalen använder systemtypsnitt.
+- tactics.js ritar taktiktavlor. report-form.js håller reda på osparade ändringar. report-check.js och report-rules.js kontrollerar rapporter lokalt. academy-lesson.js hanterar lektionsmoment.
+- Videolänkar öppnas hos externa leverantörer. Videofiler ligger utanför appen. Rapportkontrollen använder inga externa AI-anrop.
+- Varken Java, JVM, Tomcat, React eller en separat Node-server krävs.
+
+## Test och leverans
+
+| Uppgift | Komponenter |
+| --- | --- |
+| Python-tester | pytest 9.2.0, httpx2 2.18.1, httpcore2 2.18.1, truststore 0.10.5 |
+| Testberoenden | iniconfig 2.3.1, packaging 26.4, pluggy 1.7.0, Pygments 2.21.0 |
+| JavaScript-tester | Node.js 26.15.0 LTS med inbyggda node:test och node:assert |
+| GitHub Actions | ubuntu-latest, checkout 7.0.1, setup-python 7.1.0, setup-node 7.2.0 |
+| Bygge och leverans | Git, Docker Engine, BuildKit/Buildx, Docker Compose, Bash, SSH/SCP, sshpass, curl, OpenSSL, Python 3 på värden |
+| Trafik | Caddy, HTTPS, UFW och systemd. En aktiv appinstans bakom proxyn. |
+
+Se [testpaketen](../requirements-dev.txt), [produktionsflödet](../.github/workflows/deploy-production.yml) och [serverrollerna](ARKITEKTUR.md).
+
+## Nästa uppdatering
+
+Använd en ny virtuell miljö. Kontrollera tillgängliga versioner med `python -m pip list --outdated` när paketen är installerade. Uppdatera versionsnumren i beroendefilerna, image-taggen och dess digest respektive GitHub Actions-versionerna tillsammans med testerna. Kör `python -m pip check`, `python -m pytest -q` och `node --test tests/report-rules.test.mjs`. GitHub kontrollerar även att containern kan starta och öppna sin databas igen.
+
+En ny appimage uppdaterar inte Docker eller Caddy på värdarna. Kontrollera tjänster som delar respektive server innan ett underhåll som kan starta om dem. Vid en ren appändring utan schemabyte kan föregående granskade version byggas och driftsättas igen med samma datavolym.
+
+### Underhåll av värdarna
+
+GitHub Actions-flödet **Andrablicken components** körs manuellt från main och delar kö med produktionsflödet. Standardvalet `inventory` läser versioner och uppdaterar APT:s paketlistor. Det installerar inga paket. Kontrollera utdata och planera ett servicefönster vid delad drift. Flödet tillåter enbart uppgradering av redan installerade paket ur serverns befintliga paketkällor och vägrar ta bort paket.
+
+- `plugins` uppdaterar Compose och Buildx.
+- `docker` inkluderar även Docker Engine, klient och containerruntime. Andra containrar på samma värd kan påverkas.
+- `caddy` gäller HTTPS-proxyn. Även andra webbplatser på proxyn kan få ett avbrott.
+
+Kör inventeringen igen efter en uppdatering och jämför installerade versioner med de som faktiskt körs. Offentlig hälsokontroll körs efter varje jobb. Flödet gör ingen automatisk nedgradering av serverpaket.
