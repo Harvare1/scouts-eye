@@ -1,17 +1,28 @@
 {% extends 'base.html' %}{% block title %}Redigera rapport{% endblock %}{% block content %}
 <div class="eyebrow"><a href="/assignments/{{r['assignment_id']}}">Till uppdraget</a> / Redigera rapport</div>
-<h1 class="title">{{'SPELARRAPPORT' if r['kind']=='player' else 'MOTSTÅNDARRAPPORT'}}.</h1>
+<h1 class="title report-title">{{'SPELARRAPPORT' if r['kind']=='player' else 'MOTSTÅNDARRAPPORT'}}.</h1>
 <p class="subtitle">Rapport #{{r['id']}} · {{r['assignment_title']}} · PDF-export: {{'8' if r['kind']=='player' else '16'}} sidor. Kapitlen och frågerubrikerna nedan är samma som i PDF-rapporten.</p>
 {% if academy_exam %}<aside class="attention-panel academy-exam-checklist" aria-labelledby="exam-checklist-title"><span class="eyebrow">Academy-examination</span><h2 class="h2" id="exam-checklist-title">Krav före inlämning</h2><ul><li>Minst fem olika observationer med exakt minut.</li><li>Minst två styrkor på separata rader.</li><li>Minst två begränsningar eller utvecklingsområden på separata rader.</li><li>En konkret rekommendation.</li><li>Osäkerhet och begränsat observationsunderlag.</li></ul><p class="small">Rapporten sparas som utkast om något krav saknas.</p></aside>{% endif %}
 {% if r['review_note'] %}<div class="error">Kommentar från granskare: {{r['review_note']}}</div>{% endif %}
 <div class="evidence-alert"><strong>Minuten är avgörande.</strong> Beskriv en avgränsad matchsituation per punkt och ange exakt minut eller tidsstämpel, exempelvis ”23:40 – vänsterbacken kliver in centralt”. Undvik breda omdömen utan ett konkret matchbelägg.</div>
 <div class="buttons"><a class="btn outline small" href="/reports/{{r['id']}}/pdf">Ladda ner aktuell PDF</a><a class="btn outline small" href="/assignments/{{r['assignment_id']}}">Tillbaka till uppdraget</a></div>
 
-<form id="report-form" method="post" action="/reports/{{r['id']}}/save">
+<details class="report-check" id="report-check" hidden>
+  <summary>
+    <span class="check-heading"><strong>Rapportkontroll</strong><span id="check-count"></span></span>
+    <progress id="check-progress" aria-hidden="true"></progress>
+    <span class="check-heading small"><span id="check-status" role="status"></span><span class="check-toggle">Visa detaljer</span></span>
+  </summary>
+  <div class="check-body">
+    <p class="small muted">Procenten visar ifyllda fält. Kontrollen körs i din webbläsare och bedömer inte innehållets kvalitet. Välj en punkt för att gå dit.</p>
+    <div id="check-items"></div>
+  </div>
+</details>
+<form id="report-form" method="post" action="/reports/{{r['id']}}/save" data-exam="{{'yes' if academy_exam else 'no'}}">
   <input type="hidden" name="csrf" value="{{csrf}}">
   <input type="hidden" name="tactics" id="tactics-field" value="{{payload.get('tactics','{}')}}">
   {% for chapter in chapters %}
-  <details class="report-section" {% if loop.first %}open{% endif %}>
+  <details class="report-section" data-fields="{{chapter.field_keys|join(' ')}}" {% if loop.first %}open{% endif %}>
     <summary>{{'%02d'|format(loop.index)}} — {{chapter.title}}</summary>
     <div class="inner">
       {% for question in chapter.questions %}
@@ -19,7 +30,7 @@
         <h3>{{question.heading}}</h3>
         {% if question.fields %}<div class="form-row">
           {% for key,label in question.fields %}
-          <label class="field {% if question.fields|length==1 %}wide{% endif %}"><span>{{question.heading if question.fields|length==1 else label}}</span>
+          <label class="field {% if question.fields|length==1 %}wide{% endif %}"{% if key in time_evidence_fields %} data-evidence{% endif %}><span>{{question.heading if question.fields|length==1 else label}}</span>
             {% if key in ['scout_name','player_name','team','opponent','match_date','competition','position','minutes','result','venue','rating'] %}<input name="{{key}}" value="{{payload.get(key,'')}}" maxlength="10000"{% if key in time_evidence_fields %} placeholder="Minut – konkret situation – betydelse"{% endif %}>
             {% else %}<textarea name="{{key}}" rows="4"{% if key in time_evidence_fields %} placeholder="En situation per punkt: minut/tidsstämpel – vad som sker – varför det är relevant"{% endif %}>{{payload.get(key,'')}}</textarea>{% endif %}
             {% if key in time_evidence_fields %}<small class="minute-help">Ange minut för varje konkret situation. Håll analysen avgränsad till det som faktiskt sker i sekvensen.</small>{% endif %}
@@ -39,9 +50,11 @@
     </div>
   </details>
   {% endfor %}
+  <button type="button" class="check-return" id="check-return" hidden></button>
   <div class="buttons" style="margin-top:25px"><button class="btn" name="action" value="save" type="submit">Spara utkast</button><button class="btn outline" name="action" value="submit" type="submit" onclick="return confirm('Skicka rapporten till granskning? Du kan inte redigera den förrän den skickas tillbaka.')">Skicka för granskning →</button></div>
 </form>
 
 <div class="card" style="margin-top:22px"><h2 class="h3">Ladda upp extern PDF-bilaga</h2><p class="muted small">Använd vid behov för en separat PDF. Bilagan skickas inte till klubben förrän rapporten godkänts. Max 8 MB. Spara rapportutkastet innan du laddar upp bilagan.</p><form id="attachment-form" method="post" action="/reports/{{r['id']}}/attachment" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{csrf}}"><label class="field"><span>PDF-fil</span><input type="file" name="file" accept="application/pdf,.pdf" required></label><button class="btn outline" type="submit">Ladda upp PDF</button></form>{% if r['uploaded_file'] %}<p class="small">En PDF-bilaga finns uppladdad. <a href="/reports/{{r['id']}}/attachment">Visa bilagan</a>.</p>{% endif %}</div>
 <script src="/static/tactics.js" defer></script><script src="/static/report-form.js" defer></script>
+<script type="module" src="/static/report-check.js"></script>
 {% endblock %}
