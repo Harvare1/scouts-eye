@@ -35,6 +35,7 @@ Båda appservrarna använder Docker Compose 5.8.1, Buildx 0.39.1 och containerd.
 - HTML, CSS, JavaScript och Canvas. Landningssidan laddar Barlow Condensed och DM Sans från Google Fonts. Portalen använder systemtypsnitt.
 - tactics.js ritar taktiktavlor. report-form.js håller reda på osparade ändringar. report-check.js och report-rules.js kontrollerar rapporter lokalt. academy-lesson.js hanterar lektionsmoment.
 - Videolänkar öppnas hos externa leverantörer. Videofiler ligger utanför appen. Rapportkontrollen använder inga externa AI-anrop.
+- [AI-piloten](AI-PILOT.md) kan separat skicka en vald bildserie och en textrad till GPT-6.3 Astra via OpenAI Responses API. Urvalet görs med HTML-video och Canvas. Appservern använder Pillow och Pythons urllib.
 - Varken Java, JVM, Tomcat, React eller en separat Node-server krävs.
 
 ## Test och leverans

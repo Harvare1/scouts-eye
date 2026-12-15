@@ -3,6 +3,9 @@
   const reportForm = document.querySelector('#report-form');
   const attachmentForm = document.querySelector('#attachment-form');
   if (!reportForm) return;
+  document.querySelector('#open-analysis')?.addEventListener('click', () => {
+    reportForm.requestSubmit(document.querySelector('#save-for-analysis'));
+  });
 
   let dirty = false;
   let submittingReport = false;

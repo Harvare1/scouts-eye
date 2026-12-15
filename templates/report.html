@@ -1,4 +1,11 @@
 {% extends 'base.html' %}{% block title %}Rapport{% endblock %}{% block content %}
+{% if looks %}
+<details class="card"><summary>AI-stöd · {{looks|length}} försök</summary>
+{% for item in looks %}<h3>{{item.clock}} · {{item.focus}} · {{'Tillagd i utkast' if item.decision=='accept' else 'Avfärdad' if item.decision=='reject' else 'Ej bedömd'}}</h3>
+<p>Scoutens ursprungliga rad · {{item.note}}</p>
+<p>{{item.observation or item.reason or 'Pågår'}}</p><p>{{item.comparison or ''}}</p>{% endfor %}
+</details>
+{% endif %}
 <div class="eyebrow"><a href="/assignments/{{r['assignment_id']}}">Till uppdrag</a> / Rapport #{{r['id']}}</div><h1 class="title">{{'SPELARRAPPORT' if r['kind']=='player' else 'MOTSTÅNDARRAPPORT'}}.</h1><p class="subtitle">{{r['assignment_title']}} · {{r['fixture']}} · <span class="tag {{r['status']}}">{{'Godkänd' if r['status']=='approved' else ('Inskickad' if r['status']=='submitted' else ('Komplettera' if r['status']=='changes_requested' else 'Utkast'))}}</span></p>
 <div class="buttons"><a class="btn" href="/reports/{{r['id']}}/pdf">Ladda ner {{'8' if r['kind']=='player' else '16'}}-sidig PDF ↓</a>{% if r['uploaded_file'] %}<a class="btn outline" href="/reports/{{r['id']}}/attachment">Ladda ner uppladdad PDF ↓</a>{% endif %}{% if user['role'] in ['scout','admin'] and r['status'] in ['draft','changes_requested'] %}<a class="btn outline" href="/reports/{{r['id']}}/edit">Redigera rapport</a>{% endif %}</div>
 {% if user['role'] in ['admin','scout'] and r['review_note'] %}<div class="info">Kommentar från granskare: {{r['review_note']}}</div>{% endif %}{% if r['status']=='approved' and r['delivery_note'] and user['role'] in ['admin','club'] %}<div class="info"><strong>Leveransmeddelande till klubben:</strong> {{r['delivery_note']}}</div>{% endif %}{% if academy_exam %}<div class="info"><strong>Academy-examination:</strong> {{academy_exam['status']|academy_status}}{% if academy_exam['total_score'] is not none %} · {{academy_exam['total_score']}}/100 poäng{% endif %}. Den här rapporten bedöms manuellt och ger inte behörighet till klubbuppdrag.</div>{% endif %}

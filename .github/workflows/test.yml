@@ -26,6 +26,7 @@ jobs:
           node-version: "26.15.0"
           package-manager-cache: false
       - run: node --test tests/report-rules.test.mjs
+      - run: node --check static/second-look.js
       - run: bash -n deploy/components.sh
       - run: bash -n deploy/maintain-host.sh
       - run: docker build --pull --tag andrablicken:test .

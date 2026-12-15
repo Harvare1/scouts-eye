@@ -8,7 +8,9 @@ from pathlib import Path
 from datetime import datetime
 from urllib.parse import urlsplit
 from io import BytesIO
-from fastapi import FastAPI, Request, Form, UploadFile, File, HTTPException
+from fastapi import FastAPI, Request, Form, UploadFile, File, HTTPException, BackgroundTasks
+from starlette.concurrency import run_in_threadpool
+import second_look as ai
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, FileResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
@@ -186,6 +188,7 @@ def init_db():
         if 'delivery_note' not in report_columns:
             con.execute("ALTER TABLE reports ADD COLUMN delivery_note TEXT NOT NULL DEFAULT ''")
         init_academy(con)
+        ai.init(con)
         used_usernames={row['username'].lower() for row in con.execute("SELECT username FROM users WHERE username IS NOT NULL AND TRIM(username)<>''").fetchall()}
         for existing in con.execute("SELECT id,email FROM users WHERE username IS NULL OR TRIM(username)='' ORDER BY id").fetchall():
             base=re.sub(r'[^a-z0-9._-]+','-',existing['email'].split('@',1)[0].lower()).strip('._-')[:32]
@@ -754,7 +757,73 @@ def edit_report(request:Request,rid:int):
     if u['role']!='admin' and r['scout_id']!=u['id']:raise HTTPException(403)
     if r['status'] in ('approved','submitted'):raise HTTPException(409,'Rapporten är låst under granskning eller efter godkännande.')
     with db() as con:academy_exam=con.execute('SELECT id,status FROM academy_examinations WHERE report_id=?',(rid,)).fetchone()
-    return page(request,'edit_report.html',r=r,payload=json.loads(r['payload']),chapters=editor_chapters(r['kind']),time_evidence_fields=TIME_EVIDENCE_FIELDS,academy_exam=academy_exam)
+    can_analyze = False
+    if not academy_exam and ai.configured(u):
+        with db() as con:
+            try:
+                ai.authorized(con,u,rid)
+                can_analyze = True
+            except HTTPException:
+                pass
+    return page(request,'edit_report.html',r=r,payload=json.loads(r['payload']),chapters=editor_chapters(r['kind']),time_evidence_fields=TIME_EVIDENCE_FIELDS,academy_exam=academy_exam,can_analyze=can_analyze)
+
+
+@app.get('/reports/{rid}/ai')
+def analyze_page(request: Request, rid: int):
+    user = require_user(request, ('scout',))
+    with db() as con:
+        report = ai.authorized(con, user, rid)
+        labels = dict(PLAYER_FIELDS if report['kind']=='player' else OPP_FIELDS)
+        return page(request, 'second_look.html', r=report, labels=labels, moments=ai.moments(report),
+                    enabled=bool(os.getenv('ANDRABLICKEN_OPENAI_API_KEY','').strip()))
+
+
+@app.get('/reports/{rid}/ai/status')
+def analyze_status(request: Request, rid: int):
+    user = require_user(request, ('scout',))
+    with db() as con:
+        report = ai.authorized(con, user, rid)
+        con.execute("""UPDATE second_looks SET state='failed', reason='Avbruten körning'
+            WHERE report_id=? AND state='pending' AND created<unixepoch()-600""", (rid,))
+        return JSONResponse({'remaining':ai.remaining(con, report), 'items':ai.history(con,rid)},
+                            headers={'Cache-Control':'no-store'})
+
+
+@app.post('/reports/{rid}/ai', status_code=202)
+async def analyze_start(request: Request, rid: int, tasks: BackgroundTasks):
+    user = require_user(request, ('scout',))
+    check_token(request, request.headers.get('x-csrf-token',''))
+    with db() as con:
+        ai.authorized(con, user, rid)
+    if not os.getenv('ANDRABLICKEN_OPENAI_API_KEY','').strip():
+        raise HTTPException(503, 'Förhandsvisning är aktiv. API-nyckel saknas.')
+    if request.headers.get('content-type','').split(';')[0] != 'application/json':
+        raise HTTPException(415)
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > ai.MAX_BYTES:
+            raise HTTPException(413, 'Bildserien är för stor.')
+        raw.extend(chunk)
+    try:
+        data = json.loads(raw)
+        if not isinstance(data,dict):
+            raise ValueError()
+    except (ValueError, RecursionError):
+        raise HTTPException(400, 'Ogiltigt underlag.') from None
+    frames = await run_in_threadpool(ai.frames_from, data)
+    with db() as con:
+        job, note = ai.reserve(con, user, rid, data)
+    tasks.add_task(ai.analyze, db, job, frames, data['focus'], note, data['center'])
+    return {'id':job}
+
+
+@app.post('/reports/{rid}/ai/{job}/decision')
+def analyze_decision(request: Request, rid: int, job: int, choice: str=Form(...), csrf: str=Form(...)):
+    user = require_user(request, ('scout',))
+    check_token(request, csrf)
+    with db() as con:
+        ai.decide(con,user,rid,job,choice)
+    return {'ok':True}
 
 @app.post('/reports/{rid}/save')
 async def save_report(request:Request,rid:int):
@@ -779,7 +848,7 @@ async def save_report(request:Request,rid:int):
     status='submitted' if action=='submit' and not issues else 'draft'
     now=datetime.now().isoformat(timespec='minutes')
     with db() as con:
-        review_note=r['review_note'] if issues else ''
+        review_note=r['review_note'] if issues or action=='ai' else ''
         con.execute('UPDATE reports SET payload=?,status=?,review_note=?,updated_at=? WHERE id=?',(json.dumps(payload,ensure_ascii=False),status,review_note,now,rid))
         if exam and action=='submit':
             if issues:
@@ -792,6 +861,8 @@ async def save_report(request:Request,rid:int):
         notice(request,'Rapporten sparades, men kan inte skickas in ännu: '+' '.join(issues))
         return go(f'/reports/{rid}/edit')
     notice(request,'Rapporten skickades för granskning.' if action=='submit' else 'Utkastet sparades.')
+    if action=='ai' and not exam and ai.configured(u):
+        return go(f'/reports/{rid}/ai')
     return go(f'/reports/{rid}' if action=='submit' else f'/reports/{rid}/edit')
 
 @app.get('/reports/{rid}',response_class=HTMLResponse)
@@ -800,7 +871,9 @@ def report_detail(request:Request,rid:int):
     if not r:raise HTTPException(404)
     if not can_view_report(u,r):raise HTTPException(403)
     with db() as con:academy_exam=con.execute('SELECT id,status,total_score,feedback FROM academy_examinations WHERE report_id=?',(rid,)).fetchone()
-    return page(request,'report.html',r=r,payload=json.loads(r['payload']),academy_exam=academy_exam)
+    with db() as con:
+        looks=ai.history(con,rid) if u['role']=='admin' and not academy_exam else []
+    return page(request,'report.html',r=r,payload=json.loads(r['payload']),academy_exam=academy_exam,looks=looks)
 
 @app.get('/reports/{rid}/pdf')
 def report_pdf(request:Request,rid:int):
