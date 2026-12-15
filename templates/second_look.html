@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% block title %}AI-granska matchsekvenser{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/second-look.css">
+<div id="look" data-url="/reports/{{r.id}}/ai" data-enabled="{{'yes' if enabled else 'no'}}" data-csrf="{{csrf}}">
+  <div class="eyebrow"><a href="/reports/{{r.id}}/edit">← Till rapport #{{r.id}}</a> / AI-pilot</div>
+  <h1 class="title">En andra blick.</h1>
+  <p class="subtitle">Granska upp till tio situationer. Du avgör själv vad som hör hemma i rapporten.</p>
+  {% if not enabled %}
+  <div class="info"><strong>Förhandsvisning · kostnadsfri</strong><br>Prova filmen och kontrollera tiderna här. Analys blir tillgänglig när administratören ansluter en API-nyckel. Inga bilder lämnar enheten nu.</div>
+  {% endif %}
+  <div class="look-layout">
+    <section class="card">
+      <div class="eyebrow">01 / Matchfilm</div>
+      <h2 class="h2">Välj en lokal fil</h2>
+      <input type="file" id="film" aria-label="Välj lokal matchfilm" accept="video/mp4,video/webm,video/quicktime">
+      <p class="muted small">Använd en godkänd export, helst MP4. Originalfilen stannar på enheten. Inga externa videolänkar hämtas.</p>
+      <video id="screen" controls playsinline muted preload="metadata" aria-label="Förhandsvisa matchfilm"></video>
+      <p class="small" id="clip">Välj en situation för att spela upp den.</p>
+      <label class="field"><span>Vilken spelare eller vilket lag ska följas?</span>
+        <input id="focus" maxlength="60" placeholder="Gul tröja, nr 8" autocomplete="off"></label>
+      <p class="muted small">Ange färg och eventuellt nummer. Undvik namn i beskrivningen och på de valda raderna.</p>
+    </section>
+    <section class="card">
+      <div class="eyebrow">02 / Sparade observationer</div>
+      <h2 class="h2">Välj situationer</h2>
+      {% if moments %}
+      <p class="small muted">Justera videotiden om matchklockan och filmen skiljer sig, särskilt efter paus. Varje sekvens omfattar upp till 15 sekunder före och efter.</p>
+      <div class="look-list">
+      {% for m in moments %}
+        <article class="look-row" data-token="{{m.token}}">
+          <label><input type="checkbox" class="pick" {% if m.note|length > 600 %}disabled{% endif %}> <strong>{{m.clock}}</strong> · {{labels.get(m.field, m.field)}}</label>
+          <p>{{m.note}}</p>
+          {% if m.note|length > 600 %}<p>Korta ner raden till högst 600 tecken i rapporten.</p>{% endif %}
+          <div class="look-controls">
+            <label>Videotid <input class="center" value="{{m.clock}}" maxlength="6" aria-label="Videotid för {{m.clock}}"></label>
+            <button type="button" class="preview btn outline small">Visa sekvens</button>
+          </div>
+        </article>
+      {% endfor %}
+      </div>
+      {% else %}
+      <p>Inga tidsstämplar ännu. <a href="/reports/{{r.id}}/edit">Gå till rapporten</a> och skriv en situation per rad med minuter och sekunder, till exempel <strong>23:40 – Tar emot bollen under press.</strong></p>
+      {% endif %}
+    </section>
+  </div>
+  <section class="card look-confirm">
+    <div class="eyebrow">03 / Din beställning</div>
+    <h2 class="h2" id="total">Inga valda situationer</h2>
+    <p id="budget" class="small muted"></p>
+    <p>För varje vald sekvens skickas upp till 60 stillbilder utan ljud och tröjbeskrivningen till OpenAI. Astra analyserar först bilderna. Sedan jämförs svaret med den markerade textraden. Snabba händelser och spelarnummer kan missas. Granska alltid filmen själv.</p>
+    <label><input id="permission" type="checkbox"> Jag har sett matchen och har tillstånd att dela de valda bilderna och kommentarerna med OpenAI för analys. Det gäller seniorfotboll.</label>
+    <div class="buttons"><button class="btn" type="button" id="run" disabled>Starta AI-granskning</button>
+    <button class="btn outline" type="button" id="stop" hidden>Stoppa efter aktuell sekvens</button></div>
+    <p id="message" role="status" aria-live="polite"></p>
+  </section>
+  <section id="results" aria-label="AI-resultat"></section>
+</div>
+<script type="module" src="/static/second-look.js"></script>
+{% endblock %}

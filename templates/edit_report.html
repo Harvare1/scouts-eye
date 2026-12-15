@@ -7,6 +7,9 @@
 <div class="evidence-alert"><strong>Minuten är avgörande.</strong> Beskriv en avgränsad matchsituation per punkt och ange exakt minut eller tidsstämpel, exempelvis ”23:40 – vänsterbacken kliver in centralt”. Undvik breda omdömen utan ett konkret matchbelägg.</div>
 <div class="buttons"><a class="btn outline small" href="/reports/{{r['id']}}/pdf">Ladda ner aktuell PDF</a><a class="btn outline small" href="/assignments/{{r['assignment_id']}}">Tillbaka till uppdraget</a></div>
 
+{% if can_analyze %}
+<div class="buttons"><button class="btn" type="button" id="open-analysis">AI-granska matchsekvenser →</button><span class="small muted">Sparar utkastet och öppnar en kostnadsfri förhandsvisning.</span></div>
+{% endif %}
 <details class="report-check" id="report-check" hidden>
   <summary>
     <span class="check-heading"><strong>Rapportkontroll</strong><span id="check-count"></span></span>
@@ -52,6 +55,7 @@
   {% endfor %}
   <button type="button" class="check-return" id="check-return" hidden></button>
   <div class="buttons" style="margin-top:25px"><button class="btn" name="action" value="save" type="submit">Spara utkast</button><button class="btn outline" name="action" value="submit" type="submit" onclick="return confirm('Skicka rapporten till granskning? Du kan inte redigera den förrän den skickas tillbaka.')">Skicka för granskning →</button></div>
+  {% if can_analyze %}<button type="submit" name="action" id="save-for-analysis" value="ai" hidden>Öppna AI-granskning</button>{% endif %}
 </form>
 
 <div class="card" style="margin-top:22px"><h2 class="h3">Ladda upp extern PDF-bilaga</h2><p class="muted small">Använd vid behov för en separat PDF. Bilagan skickas inte till klubben förrän rapporten godkänts. Max 8 MB. Spara rapportutkastet innan du laddar upp bilagan.</p><form id="attachment-form" method="post" action="/reports/{{r['id']}}/attachment" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{csrf}}"><label class="field"><span>PDF-fil</span><input type="file" name="file" accept="application/pdf,.pdf" required></label><button class="btn outline" type="submit">Ladda upp PDF</button></form>{% if r['uploaded_file'] %}<p class="small">En PDF-bilaga finns uppladdad. <a href="/reports/{{r['id']}}/attachment">Visa bilagan</a>.</p>{% endif %}</div>

@@ -16,6 +16,7 @@ jobs:
 
   deploy-app:
     name: Deploy Andrablicken to appserver1
+    if: github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -85,11 +86,18 @@ jobs:
           REMOTE
 
       - name: Bootstrap admin on an empty database
+        env:
+          AI_SCOUT: ${{ vars.ANDRABLICKEN_AI_SCOUT }}
+          AI_KEY: ${{ secrets.ANDRABLICKEN_OPENAI_API_KEY }}
         run: |
           {
             printf 'set -euo pipefail\n'
             printf 'admin_password=%q\n' "$ADMIN_PASSWORD"
+            printf 'ai_scout=%q\nai_key=%q\n' "$AI_SCOUT" "$AI_KEY"
             cat <<'REMOTE'
+          [[ "$ai_scout" =~ ^[a-z0-9._-]{0,32}$ && "$ai_key" =~ ^[A-Za-z0-9_-]*$ ]] || exit 1
+          printf 'ANDRABLICKEN_AI_SCOUT=%s\nANDRABLICKEN_OPENAI_API_KEY=%s\n' "$ai_scout" "$ai_key" >> /opt/andrablicken/runtime.env
+          unset ai_scout ai_key
           export ANDRABLICKEN_BOOTSTRAP_ADMIN_PASSWORD="$admin_password"
           repository_dir=/opt/andrablicken/repository
           docker compose --project-name andrablicken \
@@ -139,6 +147,13 @@ jobs:
           docker compose --project-name andrablicken --file "$compose_file" ps
           docker compose --project-name andrablicken --file "$compose_file" exec -T andrablicken \
             python -c 'import platform, sqlite3, ssl; print(platform.python_version(), sqlite3.sqlite_version, ssl.OPENSSL_VERSION, platform.freedesktop_os_release()["PRETTY_NAME"])' </dev/null
+          docker compose --project-name andrablicken --file "$compose_file" exec -T andrablicken \
+            python -c 'import app, os
+          app.tmpl.get_template("second_look.html")
+          if os.getenv("ANDRABLICKEN_AI_SCOUT"):
+              with app.db() as con:
+                  users = [u for u in con.execute("SELECT role,username FROM users WHERE active=1") if app.ai.configured(u)]
+                  print("Pilot accounts:", len(users), "API configured:", bool(os.getenv("ANDRABLICKEN_OPENAI_API_KEY")))' </dev/null
           REMOTE
 
   switch-proxy:
