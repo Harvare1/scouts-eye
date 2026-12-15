@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}AI-granska matchsekvenser{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/second-look.css">
+<link rel="stylesheet" href="/static/second-look.css?v=2">
 <div id="look" data-url="/reports/{{r.id}}/ai" data-enabled="{{'yes' if enabled else 'no'}}" data-csrf="{{csrf}}">
   <div class="eyebrow"><a href="/reports/{{r.id}}/edit">← Till rapport #{{r.id}}</a> / AI-pilot</div>
   <h1 class="title">En andra blick.</h1>
@@ -12,11 +12,35 @@
   <div class="look-layout">
     <section class="card">
       <div class="eyebrow">01 / Matchfilm</div>
-      <h2 class="h2">Välj en lokal fil</h2>
-      <input type="file" id="film" aria-label="Välj lokal matchfilm" accept="video/mp4,video/webm,video/quicktime">
-      <p class="muted small">Använd en godkänd export, helst MP4. Originalfilen stannar på enheten. Inga externa videolänkar hämtas.</p>
-      <video id="screen" controls playsinline muted preload="metadata" aria-label="Förhandsvisa matchfilm"></video>
-      <p class="small" id="clip">Välj en situation för att spela upp den.</p>
+      <h2 class="h2">Kundens matchlänk</h2>
+      {% if source %}
+      <a class="btn outline small" href="{{source.link}}" id="match-link" target="_blank" rel="noopener noreferrer" data-player="{{'yes' if source.player else 'no'}}">Öppna match på {{source.host}} ↗</a>
+      <p id="direct-note" class="small muted" hidden>Matchfilmen hämtas från uppdragets länk. Kontrollera varje tid med Visa sekvens.</p>
+      <div id="tab-guide" hidden>
+        <p class="small">Spelaren öppnas i en separat flik. Andrablicken kan inte styra dess klocka. Förbered en situation åt gången i Chrome eller Edge på datorn.</p>
+        <ol class="small">
+          <li>Välj en situation. Öppna kundens länk och logga in hos leverantören vid behov.</li>
+          <li>Visa bara matchen i den fliken. Dela fliken här och spela från strax före den angivna starttiden i normal hastighet.</li>
+          <li>Följ förhandsvisningen här och starta urvalet vid starttiden. Kontrollera bilderna innan du godkänner AI-granskning.</li>
+        </ol>
+        <label class="small"><input type="checkbox" id="tab-consent"> Jag får ta ut bilder från den här sändningen och delar endast matchfliken.</label>
+        <div class="buttons">
+          <button type="button" class="btn outline small" id="share" disabled>Dela matchflik</button>
+          <button type="button" class="btn outline small" id="end-share" hidden>Avsluta delning</button>
+        </div>
+      </div>
+      <video id="screen" hidden playsinline muted preload="metadata" aria-label="Förhandsvisa matchfilm"></video>
+      <p class="small" id="clip" role="status">Välj en situation för att spela upp den.</p>
+      <button type="button" class="btn small" id="record" hidden>Starta bildurval</button>
+      <div id="review-frames" hidden>
+        <img id="frame" alt="Vald bildruta från matchen">
+        <label class="small">Bläddra bland bilderna <input id="scrub" type="range" min="0" value="0"></label>
+        <p class="small" id="frame-time"></p>
+        <button type="button" class="btn outline small" id="discard">Ta bort bildserien</button>
+      </div>
+      {% else %}
+      <p class="info">Uppdraget saknar en giltig matchlänk. Be klubben eller en administratör att lägga in en HTTPS-länk på uppdraget.</p>
+      {% endif %}
       <label class="field"><span>Vilken spelare eller vilket lag ska följas?</span>
         <input id="focus" maxlength="60" placeholder="Gul tröja, nr 8" autocomplete="off"></label>
       <p class="muted small">Ange färg och eventuellt nummer. Undvik namn i beskrivningen och på de valda raderna.</p>
@@ -29,7 +53,7 @@
       <div class="look-list">
       {% for m in moments %}
         <article class="look-row" data-token="{{m.token}}">
-          <label><input type="checkbox" class="pick" {% if m.note|length > 600 %}disabled{% endif %}> <strong>{{m.clock}}</strong> · {{labels.get(m.field, m.field)}}</label>
+          <label><input type="checkbox" class="pick" {% if m.note|length > 600 %}data-long disabled{% endif %}> <strong>{{m.clock}}</strong> · {{labels.get(m.field, m.field)}}</label>
           <p>{{m.note}}</p>
           {% if m.note|length > 600 %}<p>Korta ner raden till högst 600 tecken i rapporten.</p>{% endif %}
           <div class="look-controls">
@@ -56,5 +80,5 @@
   </section>
   <section id="results" aria-label="AI-resultat"></section>
 </div>
-<script type="module" src="/static/second-look.js"></script>
+<script type="module" src="/static/second-look.js?v=2"></script>
 {% endblock %}
