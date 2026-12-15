@@ -7,6 +7,7 @@ import os
 import re
 import time
 from urllib.request import Request, build_opener, HTTPRedirectHandler
+from urllib.parse import urlsplit
 
 from fastapi import HTTPException
 from PIL import Image
@@ -36,10 +37,27 @@ def configured(user):
             and user["username"] == os.getenv("ANDRABLICKEN_AI_SCOUT", "").strip().lower())
 
 
+def source(report):
+    """Only the current assignment link is authoritative, never a scout's free text."""
+    url = (report["video_url"] or "").strip()
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower().rstrip(".")
+        if (parts.scheme != "https" or not host or parts.username is not None
+                or "\\" in url or any(c.isspace() for c in url)):
+            return None
+        _ = parts.port
+    except ValueError:
+        return None
+    player = any(host == domain or host.endswith("." + domain)
+                 for domain in ("veo.co", "veo.com", "hudl.com", "youtube.com", "youtu.be", "vimeo.com"))
+    return {"link":url, "host":host, "player":player}
+
+
 def authorized(con, user, rid):
     if not configured(user):
         raise HTTPException(403)
-    row = con.execute("""SELECT r.*, a.club_id FROM reports r JOIN assignments a ON a.id=r.assignment_id
+    row = con.execute("""SELECT r.*, a.club_id, a.video_url FROM reports r JOIN assignments a ON a.id=r.assignment_id
         JOIN users u ON u.id=r.scout_id
         WHERE r.id=? AND r.scout_id=? AND a.scout_id=r.scout_id AND a.purpose='club'
         AND a.club_id IS NOT NULL AND u.active=1 AND u.role='scout' AND u.username=?
@@ -63,7 +81,7 @@ def moments(report):
                 continue
             for match in CLOCK.finditer(note):
                 seconds = int(match[1]) * 60 + int(match[2])
-                token = hashlib.sha256(f"{field}|{seconds}|{note}".encode()).hexdigest()
+                token = hashlib.sha256(f"{report['video_url']}|{field}|{seconds}|{note}".encode()).hexdigest()
                 found[token] = dict(token=token, field=field, seconds=seconds, clock=match[0], note=note)
     return sorted(found.values(), key=lambda item: item["seconds"])
 
@@ -84,6 +102,8 @@ def reserve(con, user, rid, data):
     # One permanent $0.50 slot even on interruption. Never retry a paid request automatically.
     con.execute("BEGIN IMMEDIATE")
     report = authorized(con, user, rid)
+    if not source(report):
+        raise HTTPException(409, "Uppdraget saknar en giltig HTTPS-länk till matchen.")
     moment = next((m for m in moments(report) if m["token"] == data.get("token")), None)
     if not moment or len(moment["note"]) > 600:
         raise HTTPException(409, "Kontrollera att raden är sparad och högst 600 tecken.")

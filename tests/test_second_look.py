@@ -71,6 +71,25 @@ def test_preview_is_free_and_access_is_scoped(pilot, monkeypatch):
     assert not calls
 
 
+def test_link_is_from_assignment_and_changed_link_invalidates_selection(pilot, monkeypatch):
+    app, client, base, rid, headers, data, calls = pilot
+    monkeypatch.setenv("ANDRABLICKEN_OPENAI_API_KEY","test")
+    page = client.get(base+"/ai")
+    assert 'type="file"' not in page.text and 'data-player="yes"' in page.text
+    assert 'https://www.veo.co/' in page.text and 'example.com/12:34' not in page.text
+    assert page.headers["cache-control"] == "no-store"
+    with app.db() as con:
+        con.execute("UPDATE assignments SET video_url='https://media.example.org/match.mp4'")
+    assert 'data-player="no"' in client.get(base+"/ai").text
+    assert client.post(base+"/ai",headers=headers,json=data).status_code == 409
+    for link in ("", "javascript:alert(1)", "https://a:b@example.org", "http://example.org"):
+        with app.db() as con:
+            con.execute("UPDATE assignments SET video_url=?", (link,))
+        assert 'id="match-link"' not in client.get(base+"/ai").text
+        assert client.post(base+"/ai",headers=headers,json=data).status_code == 409
+    assert not calls
+
+
 @pytest.mark.parametrize("decision", ["accept","reject"])
 def test_blind_read_then_compare_and_decide(pilot, monkeypatch, decision):
     app, client, base, rid, headers, data, calls = pilot

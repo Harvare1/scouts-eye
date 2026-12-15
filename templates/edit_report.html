@@ -44,12 +44,14 @@
       </section>
       {% endfor %}
 
-      <div class="tactic-shell tactics-editor" data-chapter="{{chapter.key}}">
-        <h3 class="h3">Digital taktiktavla · {{'%02d'|format(loop.index)}} {{chapter.title}}</h3>
+      <details class="tactic-shell tactics-editor" data-chapter="{{chapter.key}}">
+        <summary>Digital taktiktavla <span class="board-state">Valfri</span></summary>
+        <div class="board-content">
         <p class="small muted">Placera och dra spelare eller välj pilverktyget och dra en rörelse. Lag A och Lag B numreras var för sig från 1. Tavlan följer med just detta kapitel i PDF:en när den innehåller spelare eller pilar.</p>
         <div class="tactic-tools"><button type="button" data-action="team-a" class="selected">Lag A · Lime</button><button type="button" data-action="team-b">Lag B · Mörk</button><button type="button" data-action="players" class="selected">Flytta/lägg till spelare</button><button type="button" data-action="arrows">Rita pilar</button><button type="button" data-action="undo">Ångra senaste</button><button type="button" data-action="clear">Rensa tavlan</button></div>
         <canvas width="840" height="544" aria-label="Taktiktavla för kapitel {{loop.index}} där spelare kan flyttas och pilar ritas"></canvas>
-      </div>
+        </div>
+      </details>
     </div>
   </details>
   {% endfor %}
@@ -59,6 +61,6 @@
 </form>
 
 <div class="card" style="margin-top:22px"><h2 class="h3">Ladda upp extern PDF-bilaga</h2><p class="muted small">Använd vid behov för en separat PDF. Bilagan skickas inte till klubben förrän rapporten godkänts. Max 8 MB. Spara rapportutkastet innan du laddar upp bilagan.</p><form id="attachment-form" method="post" action="/reports/{{r['id']}}/attachment" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{csrf}}"><label class="field"><span>PDF-fil</span><input type="file" name="file" accept="application/pdf,.pdf" required></label><button class="btn outline" type="submit">Ladda upp PDF</button></form>{% if r['uploaded_file'] %}<p class="small">En PDF-bilaga finns uppladdad. <a href="/reports/{{r['id']}}/attachment">Visa bilagan</a>.</p>{% endif %}</div>
-<script src="/static/tactics.js" defer></script><script src="/static/report-form.js" defer></script>
-<script type="module" src="/static/report-check.js"></script>
+<script src="/static/tactics.js?v=2" defer></script><script src="/static/report-form.js" defer></script>
+<script type="module" src="/static/report-check.js?v=2"></script>
 {% endblock %}

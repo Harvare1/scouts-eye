@@ -36,6 +36,10 @@
     const compact={};
     Object.entries(boards).forEach(([key,board])=>{if(board.markers.length||board.arrows.length)compact[key]={markers:board.markers,arrows:board.arrows};});
     field.value=JSON.stringify(compact);
+    for (const editor of editors) {
+      const state=editor.querySelector('.board-state');
+      if (state) state.textContent=compact[editor.dataset.chapter] ? 'Med i PDF' : 'Valfri';
+    }
     field.dispatchEvent(new Event('input',{bubbles:true}));
   }
 

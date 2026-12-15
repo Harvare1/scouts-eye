@@ -16,8 +16,9 @@ const chapters = [...form.querySelectorAll('.report-section')].map(section => ({
 }));
 
 function show(target) {
-  const section = target.closest('details');
-  section.open = true;
+  for (let section = target.closest('details'); section; section = section.parentElement.closest('details')) {
+    section.open = true;
+  }
   target.focus({preventScroll: true});
   target.scrollIntoView({block: 'center'});
 }

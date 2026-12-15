@@ -27,6 +27,7 @@ jobs:
           package-manager-cache: false
       - run: node --test tests/report-rules.test.mjs
       - run: node --check static/second-look.js
+      - run: node --check static/match-tab.js
       - run: bash -n deploy/components.sh
       - run: bash -n deploy/maintain-host.sh
       - run: docker build --pull --tag andrablicken:test .

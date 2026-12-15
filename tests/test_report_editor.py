@@ -176,6 +176,8 @@ def test_report_check_and_incomplete_submission_keep_draft(monkeypatch, tmp_path
             assert f'data-fields="{" ".join(chapter["field_keys"])}"' in editor.text
         assert editor.text.count('name="recommendation"') == 1
         assert editor.text.count('data-fields="') == (7 if kind == "player" else 15)
+        assert len(re.findall(r'<details class="tactic-shell tactics-editor" data-chapter="chapter_\d+">',
+                              editor.text)) == (7 if kind == "player" else 15)
         if kind == "opposition":
             assert 'data-fields="strengths weaknesses game_context"' in editor.text
         board = {"chapter_02": {"markers": [{"x": 0.4, "y": 0.3, "team": "b"}]}}

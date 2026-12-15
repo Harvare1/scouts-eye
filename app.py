@@ -774,8 +774,11 @@ def analyze_page(request: Request, rid: int):
     with db() as con:
         report = ai.authorized(con, user, rid)
         labels = dict(PLAYER_FIELDS if report['kind']=='player' else OPP_FIELDS)
-        return page(request, 'second_look.html', r=report, labels=labels, moments=ai.moments(report),
-                    enabled=bool(os.getenv('ANDRABLICKEN_OPENAI_API_KEY','').strip()))
+        response = page(request, 'second_look.html', r=report, labels=labels, moments=ai.moments(report),
+                        source=ai.source(report), enabled=bool(os.getenv('ANDRABLICKEN_OPENAI_API_KEY','').strip()))
+        response.headers['Cache-Control'] = 'no-store'
+        response.headers['Referrer-Policy'] = 'no-referrer'
+        return response
 
 
 @app.get('/reports/{rid}/ai/status')

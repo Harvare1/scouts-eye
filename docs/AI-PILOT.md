@@ -3,10 +3,14 @@
 ## Prova med en seniorfilm
 
 1. Öppna en redigerbar spelarrapport eller motståndarrapport på ett tilldelat klubbuppdrag. Skriv en konkret observation per rad med exakt tid, exempelvis `23:40 – Tar emot bollen under press.` Använd inga personnamn i de valda raderna.
-2. Tryck på **AI-granska matchsekvenser**. Utkastet sparas. Välj en godkänd lokal video, helst MP4 med H.264. Använd en fil som ni har tillstånd att behandla på detta sätt. En länk till en videotjänst räcker inte.
-3. Ange tröjfärg och eventuellt nummer. Kontrollera varje sekvens med **Visa sekvens**. Justera videotiden separat från matchminuten vid behov, särskilt efter paus. Välj helst en situation i första försöket.
+2. Tryck på **AI-granska matchsekvenser**. Utkastet sparas. Appen använder den aktuella HTTPS-länken från kundens uppdrag. Fältet Videolänk / observationsmetod i rapporten är scoutens anteckning. Vid saknad länk behöver klubben eller en administratör uppdatera uppdraget.
+3. Ange tröjfärg och eventuellt nummer. Justera videotiden separat från matchminuten vid behov, särskilt efter paus. Välj helst en situation i första försöket.
+   - För en direktlänk som webbläsaren kan spela, spola i och läsa med CORS, välj **Visa sekvens**. Bildurvalet görs automatiskt vid beställning.
+   - För Veo Live och andra spelarsidor, välj en situation, öppna kundens länk och logga in hos leverantören vid behov. Använd bara material som ni uttryckligen får ta ut bilder från och analysera. På dator med Chrome eller Edge väljer du **Dela matchflik** och delar bara fliken med själva matchen. Starta uppspelningen där några sekunder före angiven starttid. Gå tillbaka till Andrablicken och starta urvalet när förhandsvisningen når starttiden. Håll Andrablicken i förgrunden under hela sekvensen. Delningen stängs sedan av. Bläddra igenom bilderna och kasta serien om något är fel. Förbered en sekvens i taget.
 4. Förhandsvisningen är lokal. Kontrollera vad som markerats och godkänn delningen först när ni har rätt att skicka valda bilder och text till OpenAI. Kontrollera kostnaden, starta och håll sidan öppen. Avbrott stoppar väntande sekvenser, en redan skickad sekvens kan slutföras och debiteras.
 5. Se om samma situation. Lägg bara till en observation om den stämmer. **Lägg till bildanalysen i utkastet** lägger en ny rad märkt [AI-stöd] sist i ursprungsfältet. Jämförelsen är intern. **Avfärda** bevarar utkastet. Administratören ser underlaget och besluten på rapportsidan. Klubben får tillgång till godkända rapporter enligt ordinarie flöde.
+
+Webbläsaren kan inte bekräfta att den valda fliken är rätt match eller läsa av spelarklockan på en extern webbplats. Hela den delade flikens synliga yta kommer med i bilderna. Dölj personuppgifter och andra paneler före delning. Vid blockerad bilddelning krävs en godkänd direktlänk eller leverantörsintegration. Ändras kundens länk måste sidan laddas om för nya urval.
 
 ## Konfiguration och utrullning
 
@@ -16,7 +20,7 @@ Start skapar SQLite-tabellen `second_looks` samt ett unikt index. Befintliga rap
 
 ## Bildurval, integritet och budget
 
-Webbläsaren läser upp till 30 sekunder som högst 60 ordnade JPEG-bilder i 768 × 432, två per sekund. Den skickar inget ljud. Appservern validerar bilder, tar bort metadata och skickar bildserien till [Responses API](https://developers.openai.com/api/docs/guides/images-vision). Den andra begäran jämför den fristående observationen med en sparad textrad. Inga automatiska hämtningar av externa länkar. Glesa bildserier kan missa snabba rörelser, tröjnummer och bollkontakt.
+Webbläsaren läser upp till 30 sekunder som högst 60 ordnade JPEG-bilder i 768 × 432, två per sekund. Den skickar inget ljud. Appservern validerar bilder, tar bort metadata och skickar bildserien till [Responses API](https://developers.openai.com/api/docs/guides/images-vision). Den andra begäran jämför den fristående observationen med en sparad textrad. Endast webbläsaren kontaktar videoleverantören. Glesa bildserier kan missa snabba rörelser, tröjnummer och bollkontakt.
 
 Appen sparar inga bilder på disk. SQLite och dess säkerhetskopior innehåller kommentarer, tider, tröjbeskrivning, svar och beslut. Svaren markeras med `store=false`. Kontrollera leverantörens [datahantering](https://developers.openai.com/api/docs/guides/your-data) och avtal för aktuell klubb före användning. Automatisk gallring av text saknas.
 
