@@ -72,7 +72,7 @@ jobs:
             printf 'ANDRABLICKEN_ENV=production\n'
             printf 'ANDRABLICKEN_STORAGE=/app/data\n'
             printf 'ANDRABLICKEN_SESSION_SECRET=%s\n' "$session_secret"
-            printf 'ANDRABLICKEN_ALLOWED_HOSTS=andrablicken.com,andrablicken.knegare.eu,scouts-eye.knegare.eu,127.0.0.1,localhost,82.197.73.183\n'
+            printf 'ANDRABLICKEN_ALLOWED_HOSTS=andrablicken.com,127.0.0.1,localhost,82.197.73.183\n'
             printf 'ANDRABLICKEN_ALLOW_REGISTRATION=0\n'
             printf 'ANDRABLICKEN_SEED_DEMO=0\n'
             printf 'ANDRABLICKEN_BOOTSTRAP_ADMIN_USERNAME=malte\n'
@@ -223,6 +223,11 @@ jobs:
           fi
           systemctl is-active --quiet caddy
           caddy version
+          for old_host in scouts-eye.knegare.eu andrablicken.knegare.eu; do
+            status=$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' \
+              -H "Host: $old_host" http://127.0.0.1/)
+            test "$status" = 410
+          done
           REMOTE
 
       - name: Verify public Andrablicken on active DNS
@@ -237,11 +242,9 @@ jobs:
           grep --quiet 'ANDRABLICKEN' "$public_check"
           grep -Fq 'rel="canonical" href="https://andrablicken.com/"' "$public_check"
           rm -f "$public_check"
-          for alias in www.andrablicken.com scouts-eye.knegare.eu; do
-            redirect=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code} %{redirect_url}' \
-              "https://$alias/login?source=check")
-            test "$redirect" = '308 https://andrablicken.com/login?source=check'
-          done
+          redirect=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code} %{redirect_url}' \
+            "https://www.andrablicken.com/login?source=check")
+          test "$redirect" = '308 https://andrablicken.com/login?source=check'
 
   retire-old-app:
     name: Retire old Scout's Eye containers

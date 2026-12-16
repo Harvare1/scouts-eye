@@ -1,4 +1,8 @@
-www.andrablicken.com, scouts-eye.knegare.eu, andrablicken.knegare.eu {
+http://scouts-eye.knegare.eu, http://andrablicken.knegare.eu {
+	respond 410
+}
+
+www.andrablicken.com {
 	redir https://andrablicken.com{uri} 308
 }
 
