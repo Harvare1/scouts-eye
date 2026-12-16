@@ -22,7 +22,7 @@ En mer detaljerad kombinerad karta finns i [andrablicken-arkitektur.svg](andrabl
 
 ## När någon öppnar webbplatsen
 
-1. DNS för `scouts-eye.knegare.eu` pekar på Proxy-LB. Båda adresserna finns i Caddy under övergången; `andrablicken.knegare.eu` blir huvuddomän när dess DNS och HTTPS har verifierats.
+1. Huvudadressen är [andrablicken.com](https://andrablicken.com/). Domänens A-post pekar på Proxy-LB. Caddy skickar besök från `www.andrablicken.com` och `scouts-eye.knegare.eu` vidare med HTTP 308 och behåller sökväg och frågeparametrar. Användaren loggar in på nytt vid domänbyte.
 2. Caddy på Proxy-LB avslutar HTTPS och lägger till säkerhetsheaders.
 3. Caddy skickar begäran till Appserver1 på port `8091`.
 4. Docker mappar port `8091` till FastAPI-containerns port `8000`.
@@ -36,7 +36,7 @@ Workflowet **Deploy Andrablicken** startas manuellt från GitHub Actions.
 2. Bara om testerna går igenom hämtar Appserver1 exakt den commit som workflowet gäller.
 3. Docker Compose bygger och startar versionen. Workflowet kontrollerar `/health` och startsidan.
 4. Proxy-LB kontrollerar backend, säkerhetskopierar den gamla Caddy-regeln, validerar den nya och laddar om Caddy.
-5. GitHub kontrollerar den publika HTTPS-sidan.
+5. GitHub kontrollerar produktionsstatus och startsidans huvudadress över HTTPS samt omdirigeringarna från den tidigare adressen och www.
 6. Först därefter stoppas eventuella gamla Scout's Eye-containrar.
 
 GitHub Secrets ger workflowet SSH-åtkomst och det initiala adminlösenordet. Själva hemligheterna finns inte i repositoryt eller diagrammet.

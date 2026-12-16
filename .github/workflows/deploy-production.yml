@@ -229,13 +229,19 @@ jobs:
         run: |
           curl --fail --show-error --silent \
             --retry 12 --retry-delay 5 --retry-all-errors \
-            https://scouts-eye.knegare.eu/health \
+            https://andrablicken.com/health \
             | python3 -c 'import json,sys; assert json.load(sys.stdin)=={"status":"ok","mode":"production"}'
           public_check=/tmp/andrablicken-public-check.html
           curl --fail --show-error --silent \
-            --output "$public_check" https://scouts-eye.knegare.eu/
+            --output "$public_check" https://andrablicken.com/
           grep --quiet 'ANDRABLICKEN' "$public_check"
+          grep -Fq 'rel="canonical" href="https://andrablicken.com/"' "$public_check"
           rm -f "$public_check"
+          for alias in www.andrablicken.com scouts-eye.knegare.eu; do
+            redirect=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code} %{redirect_url}' \
+              "https://$alias/login?source=check")
+            test "$redirect" = '308 https://andrablicken.com/login?source=check'
+          done
 
   retire-old-app:
     name: Retire old Scout's Eye containers
