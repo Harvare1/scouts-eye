@@ -267,3 +267,48 @@ def test_no_publication_on_last_removal_and_explicit_reopening(portal):
     assert post(admin, url+"/assign", scout_id=ids["extra"]).status_code == 303
     assert post(admin, url+"/open-applications").status_code == 409
     assert "Privata detaljer" in extra.get(url).text
+
+
+@pytest.mark.parametrize("kind", ["player", "opposition"])
+def test_admin_and_author_can_preview_and_download_draft_pdfs(portal, kind):
+    _, ids, club_id, client = portal
+    admin, scout, other, club = map(client, ("admin", "scout", "extra", "klubb"))
+    url = post(admin, "/assignments/new", club_id=club_id, title="PDF-granskning",
+               fixture="Lag A – Lag B", scout_id=[ids["scout"], ids["extra"]]).headers["location"]
+    rid = create_report(scout, int(url.split("/")[-1]), kind)
+    report = f"/reports/{rid}"
+    edit = scout.get(report+"/edit")
+    assert "senast sparade versionen" in edit.text
+    assert report+"/attachment?preview=true" not in edit.text
+    upload = scout.post(report+"/attachment", data={"csrf":csrf_from(edit)},
+                        files={"file":("match.pdf", b"%PDF-1.4\n%%EOF\n", "application/pdf")},
+                        follow_redirects=False)
+    assert upload.status_code == 303
+
+    for c in (admin, scout):
+        for page in ("/app", url, report, report+"/edit", "/mallbibliotek"):
+            response = c.get(page)
+            assert response.status_code == 200
+            for resource in ("pdf", "attachment"):
+                if resource == "attachment" and page in ("/app", url):
+                    continue
+                if resource == "pdf" and page == "/mallbibliotek":
+                    continue
+                path = f"{report}/{resource}"
+                assert f'href="{path}?preview=true"' in response.text
+                assert f'href="{path}" download' in response.text
+                assert 'target="_blank" rel="noopener noreferrer"' in response.text
+        for resource in ("pdf", "attachment"):
+            for query, disposition in (("?preview=true", "inline"), ("", "attachment")):
+                response = c.get(f"{report}/{resource}{query}")
+                assert response.status_code == 200
+                assert response.content.startswith(b"%PDF-")
+                assert response.headers["content-disposition"].startswith(disposition+";")
+                assert response.headers["cache-control"] == "private, no-store"
+
+    for c in (other, club):
+        for page in ("/app", url, "/mallbibliotek"):
+            assert report+"/pdf?preview=true" not in c.get(page).text
+            assert report+"/attachment?preview=true" not in c.get(page).text
+        for resource in ("pdf", "attachment"):
+            assert c.get(f"{report}/{resource}?preview=true").status_code == 403

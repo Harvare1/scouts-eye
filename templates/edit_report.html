@@ -1,11 +1,16 @@
 {% extends 'base.html' %}{% block title %}Redigera rapport{% endblock %}{% block content %}
+{% from 'report_pdf_actions.html' import pdf_links %}
 <div class="eyebrow"><a href="/assignments/{{r['assignment_id']}}">Till uppdraget</a> / Redigera rapport</div>
 <h1 class="title report-title">{{'SPELARRAPPORT' if r['kind']=='player' else 'MOTSTÅNDARRAPPORT'}}.</h1>
 <p class="subtitle">Rapport #{{r['id']}} · {{r['assignment_title']}} · PDF-export: {{'8' if r['kind']=='player' else '16'}} sidor. Kapitlen och frågerubrikerna nedan är samma som i PDF-rapporten.</p>
 {% if academy_exam %}<aside class="attention-panel academy-exam-checklist" aria-labelledby="exam-checklist-title"><span class="eyebrow">Academy-examination</span><h2 class="h2" id="exam-checklist-title">Krav före inlämning</h2><ul><li>Minst fem olika observationer med exakt minut.</li><li>Minst två styrkor på separata rader.</li><li>Minst två begränsningar eller utvecklingsområden på separata rader.</li><li>En konkret rekommendation.</li><li>Osäkerhet och begränsat observationsunderlag.</li></ul><p class="small">Rapporten sparas som utkast om något krav saknas.</p></aside>{% endif %}
 {% if r['review_note'] %}<div class="error">Kommentar från granskare: {{r['review_note']}}</div>{% endif %}
 <div class="evidence-alert"><strong>Minuten är avgörande.</strong> Beskriv en avgränsad matchsituation per punkt och ange exakt minut eller tidsstämpel, exempelvis ”23:40 – vänsterbacken kliver in centralt”. Undvik breda omdömen utan ett konkret matchbelägg.</div>
-<div class="buttons"><a class="btn outline small" href="/reports/{{r['id']}}/pdf">Ladda ner aktuell PDF</a><a class="btn outline small" href="/assignments/{{r['assignment_id']}}">Tillbaka till uppdraget</a></div>
+<div class="buttons">
+  {{ pdf_links(r, compact=true) }}
+  <a class="btn outline small" href="/assignments/{{r['assignment_id']}}">Tillbaka till uppdraget</a>
+</div>
+<p class="small muted">PDF:en visar den senast sparade versionen. Spara utkastet först om du vill se dina senaste ändringar.</p>
 
 {% if can_analyze %}
 <div class="buttons"><button class="btn" type="button" id="open-analysis">AI-granska matchsekvenser →</button><span class="small muted">Sparar utkastet och öppnar en kostnadsfri förhandsvisning.</span></div>
@@ -60,7 +65,8 @@
   {% if can_analyze %}<button type="submit" name="action" id="save-for-analysis" value="ai" hidden>Öppna AI-granskning</button>{% endif %}
 </form>
 
-<div class="card" style="margin-top:22px"><h2 class="h3">Ladda upp extern PDF-bilaga</h2><p class="muted small">Använd vid behov för en separat PDF. Bilagan skickas inte till klubben förrän rapporten godkänts. Max 8 MB. Spara rapportutkastet innan du laddar upp bilagan.</p><form id="attachment-form" method="post" action="/reports/{{r['id']}}/attachment" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{csrf}}"><label class="field"><span>PDF-fil</span><input type="file" name="file" accept="application/pdf,.pdf" required></label><button class="btn outline" type="submit">Ladda upp PDF</button></form>{% if r['uploaded_file'] %}<p class="small">En PDF-bilaga finns uppladdad. <a href="/reports/{{r['id']}}/attachment">Visa bilagan</a>.</p>{% endif %}</div>
+<div class="card" style="margin-top:22px"><h2 class="h3">Ladda upp extern PDF-bilaga</h2><p class="muted small">Använd vid behov för en separat PDF. Bilagan skickas inte till klubben förrän rapporten godkänts. Max 8 MB. Spara rapportutkastet innan du laddar upp bilagan.</p><form id="attachment-form" method="post" action="/reports/{{r['id']}}/attachment" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{csrf}}"><label class="field"><span>PDF-fil</span><input type="file" name="file" accept="application/pdf,.pdf" required></label><button class="btn outline" type="submit">Ladda upp PDF</button></form>
+{% if r.uploaded_file %}<div class="buttons">{{ pdf_links(r, compact=true, attachment=true) }}</div>{% endif %}</div>
 <script src="/static/tactics.js?v=2" defer></script><script src="/static/report-form.js" defer></script>
 <script type="module" src="/static/report-check.js?v=2"></script>
 {% endblock %}

@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% block title %}Scoutingportal{% endblock %}{% block content %}
-{% from 'club_pdf_actions.html' import report_actions %}
+{% from 'report_pdf_actions.html' import report_actions %}
 <div class="eyebrow">Andrablicken / Dashboard</div>
 <h1 class="title">{% if user['role']=='club' %}KLUBBPORTAL.{% elif user['role']=='admin' %}ADMINPANEL.{% else %}MINA UPPDRAG.{% endif %}</h1>
 <p class="subtitle">{% if user['role']=='scout' %}Här finns tilldelade uppdrag och lediga uppdrag att ansöka om.{% elif user['role']=='club' %}Skapa uppdrag och läs eller ladda ner godkända rapporter. Andrablicken väljer och tilldelar scout.{% else %}Hantera scoutansökningar, tilldela uppdrag och granska rapporter.{% endif %}</p>
@@ -36,6 +36,6 @@
 
 <div class="panel-head" style="margin-top:38px"><h2 class="h2">{% if user['role']=='admin' %}Rapporter att granska{% elif user['role']=='club' %}Mottagna rapporter{% else %}Mina rapporter{% endif %}</h2></div>
 <div class="list">{% for r in reports %}<div class="list-item"><div><strong>{{r['assignment_title']}}</strong><div class="meta">{{'Spelarrapport' if r['kind']=='player' else 'Motståndarrapport'}} · {{r['club_name']}} · {{r['author_name']}} · #{{r['id']}}</div></div><span class="tag {{r['status']}}">{{'Godkänd' if r['status']=='approved' else ('Inskickad' if r['status']=='submitted' else ('Komplettera' if r['status']=='changes_requested' else 'Utkast'))}}</span>
-{% if user['role']=='club' %}{{ report_actions(r) }}{% else %}<a class="btn outline small" href="/reports/{{r['id']}}">Öppna →</a>{% endif %}
+{{ report_actions(r) }}
 </div>{% else %}<div class="card">Inga rapporter än.</div>{% endfor %}</div>
 {% endblock %}
