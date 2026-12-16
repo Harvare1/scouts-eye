@@ -154,7 +154,8 @@ jobs:
           docker compose --project-name andrablicken --file "$compose_file" exec -T andrablicken \
             python -c 'import app, os
           app.tmpl.get_template("second_look.html")
-          for name in ("assignment.html","scout_choices.html","report_comparison.html"):
+          for name in ("assignment.html","scout_choices.html","report_comparison.html",
+                       "club_pdf_actions.html","report.html","dashboard.html"):
               app.tmpl.get_template(name)
           with app.db() as con:
               con.execute("SELECT assignment_id,scout_id FROM assignment_scouts LIMIT 1").fetchone()

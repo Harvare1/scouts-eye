@@ -44,6 +44,13 @@ def dashboard_section(response, section_id):
     return match.group(0)
 
 
+def assert_preview_denied(client, report_id, status=403):
+    for resource in ("pdf", "attachment"):
+        response = client.get(f"/reports/{report_id}/{resource}?preview=true")
+        assert response.status_code == status
+        assert not response.content.startswith(b"%PDF-")
+
+
 def test_complete_assignment_report_review_and_tenant_flow(monkeypatch, tmp_path):
     module = load_application(monkeypatch, tmp_path)
     with module.db() as connection:
@@ -168,6 +175,8 @@ def test_complete_assignment_report_review_and_tenant_flow(monkeypatch, tmp_path
             assert scout.get(f"/reports/{report_id}").status_code == 200
 
         assert club.get(f"/reports/{report_id}").status_code == 403
+        assert_preview_denied(club, report_id)
+        assert f"/reports/{report_id}/pdf?preview=true" not in club.get("/app").text
 
         with TestClient(module.app, base_url="http://testserver") as admin:
             login(admin, "admin")
@@ -219,6 +228,14 @@ def test_complete_assignment_report_review_and_tenant_flow(monkeypatch, tmp_path
             admin_dashboard = admin.get("/app")
             assert "Integrationsuppdrag" not in dashboard_section(admin_dashboard, "active-assignments")
             assert "Integrationsuppdrag" in dashboard_section(admin_dashboard, "completed-assignments")
+        for page in (club_dashboard, club_assignment, approved_report):
+            assert f'href="/reports/{report_id}/pdf?preview=true"' in page.text
+            assert f'href="/reports/{report_id}/pdf" download' in page.text
+            assert 'target="_blank" rel="noopener noreferrer"' in page.text
+            assert "Visa PDF" in page.text
+        assert f'href="/reports/{report_id}/attachment?preview=true"' in approved_report.text
+        assert f'href="/reports/{report_id}/attachment" download' in approved_report.text
+
         pdf = club.get(f"/reports/{report_id}/pdf")
         assert pdf.status_code == 200
         assert pdf.headers["content-type"].startswith("application/pdf")
@@ -226,6 +243,17 @@ def test_complete_assignment_report_review_and_tenant_flow(monkeypatch, tmp_path
         attachment = club.get(f"/reports/{report_id}/attachment")
         assert attachment.status_code == 200
         assert attachment.content.startswith(b"%PDF-")
+        for resource, download in (("pdf", pdf), ("attachment", attachment)):
+            preview = club.get(f"/reports/{report_id}/{resource}?preview=true")
+            assert preview.status_code == 200 and preview.content.startswith(b"%PDF-")
+            assert preview.headers["content-type"] == "application/pdf"
+            assert preview.headers["cache-control"] == "private, no-store"
+            assert download.headers["content-disposition"].startswith("attachment; filename=")
+            assert preview.headers["content-disposition"] == download.headers["content-disposition"].replace(
+                "attachment;", "inline;", 1
+            )
+            if resource == "attachment":
+                assert preview.content == download.content
         club_library = club.get("/mallbibliotek")
         assert club_library.status_code == 200
         assert "Klubbkonton kan ladda ner båda mallarna" in club_library.text
@@ -249,7 +277,9 @@ def test_complete_assignment_report_review_and_tenant_flow(monkeypatch, tmp_path
         )
 
     with TestClient(module.app, base_url="http://testserver") as rival:
+        assert_preview_denied(rival, report_id, 401)
         login(rival, "rival", "rival-password")
+        assert_preview_denied(rival, report_id)
         assert "Integrationsuppdrag" not in rival.get("/app").text
         assert rival.get(f"/assignments/{assignment_id}").status_code == 403
         assert rival.get(f"/reports/{report_id}").status_code == 403
@@ -269,4 +299,6 @@ def test_complete_assignment_report_review_and_tenant_flow(monkeypatch, tmp_path
     with TestClient(module.app, base_url="http://testserver") as club:
         login(club, "klubb")
         assert club.get(f"/reports/{report_id}").status_code == 403
+        assert_preview_denied(club, report_id)
+        assert f"/reports/{report_id}/pdf?preview=true" not in club.get("/app").text
         assert club.get(f"/reports/{report_id}/pdf").status_code == 403
