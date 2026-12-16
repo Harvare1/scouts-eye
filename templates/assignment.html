@@ -10,14 +10,37 @@
   <div class="card"><h2 class="h3">Matchvideo</h2>{% if full and a['video_url'] %}<a class="btn" href="{{a['video_url']}}" target="_blank" rel="noopener noreferrer">Öppna matchlänk ↗</a><p class="small muted video-link">{{a['video_url']}}</p><p class="small muted">Videolänken öppnas hos leverantören. Behörighet styrs även där.</p>{% elif full %}<p class="muted">Ingen video har kopplats till uppdraget.</p>{% else %}<p class="muted">Videolänken visas först när Andrablicken tilldelat dig uppdraget.</p>{% endif %}{% if user['role'] in ['admin','club'] %}<hr class="line"><form method="post" action="/assignments/{{a['id']}}/video"><input type="hidden" name="csrf" value="{{csrf}}"><label class="field"><span>Lägg till eller ändra videolänk</span><input type="url" name="video_url" value="{{a['video_url'] or ''}}" placeholder="https://..."></label><button class="btn small outline">Spara videolänk</button></form>{% endif %}</div>
 </div>
 
-{% if user['role']=='club' and not a['scout_id'] %}<div class="info" style="margin-top:20px">Andrablicken granskar scoutansökningarna och tilldelar uppdraget. Kontakta oss om ni vill komplettera önskemålet om en specifik scout; det hanteras som en möjlig tilläggstjänst.</div>{% endif %}
+{% if user['role']=='club' and not a['scout_id'] and not a.applications_paused %}<div class="info" style="margin-top:20px">Andrablicken granskar scoutansökningarna och tilldelar uppdraget. Kontakta oss om ni vill komplettera önskemålet om en specifik scout; det hanteras som en möjlig tilläggstjänst.</div>{% endif %}
 {% if user['role']=='scout' and not full and not a['scout_id'] %}<div class="card" style="margin-top:20px"><h2 class="h3">Vill du scouta matchen?</h2>{% if has_applied %}<p>Din intresseanmälan är registrerad. Andrablickens administratör granskar och tilldelar uppdraget.</p>{% else %}<form method="post" action="/assignments/{{a['id']}}/apply"><input type="hidden" name="csrf" value="{{csrf}}"><button class="btn">Ansök om uppdrag →</button></form>{% endif %}</div>{% endif %}
 
 {% if manage %}
 <section class="card assign-panel">
   <h2 class="h3">Tilldela scouter</h2>
   <p class="muted">Välj en eller flera scouter, även utan ansökan. Varje scout får matchlänken och instruktionerna och ser bara sina egna rapporter.</p>
-  {% if members %}<p class="small">Redan tilldelade ({{ members|length }}) · {{ members|map(attribute='name')|join(', ') }}. De behåller uppdraget.</p>{% endif %}
+  {% if members %}
+    <h3 class="small">Tilldelade scouter ({{ members|length }})</h3>
+    {% for member in members %}
+      <div class="assigned-member">
+        <div><strong>{{ member.name }}</strong> <span class="muted small">@{{ member.username }}</span></div>
+        <details class="unassign">
+          <summary aria-label="Ta bort {{ member.name }} från uppdraget">Ta bort från uppdraget</summary>
+          <form method="post" action="/assignments/{{ a.id }}/unassign/{{ member.id }}">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <p>Ta bort <strong>{{ member.name }} (@{{ member.username }})</strong> från <strong>{{ a.title }}</strong>?</p>
+            <p class="small">Scouten förlorar åtkomst till matchlänken och rapporterna i portalen. En eventuell ansökan tas bort. Alla rapporter sparas och godkända rapporter ligger kvar hos klubben.</p>
+            {% if members|length == 1 %}<p class="small">Uppdraget förblir privat när sista scouten tas bort.</p>{% endif %}
+            <button type="submit" class="btn small">Bekräfta borttagning</button>
+          </form>
+        </details>
+      </div>
+    {% endfor %}
+  {% elif a.applications_paused and not completed %}
+    <p class="info">Ingen scout är tilldelad. Uppdraget är privat. Du kan välja scouter nedan eller visa den korta beskrivningen för alla scouter.</p>
+    <form method="post" action="/assignments/{{ a.id }}/open-applications">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn small outline">Öppna för ansökningar</button>
+    </form>
+  {% endif %}
   <form method="post" action="/assignments/{{ a.id }}/assign">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% include 'scout_choices.html' %}
@@ -26,6 +49,6 @@
 </section>
 {% endif %}
 {% if completed %}<p class="info"><strong>Slutfört.</strong> Godkänd rapport har delats med klubben.{% if user['role']=='admin' %} Öppna den godkända rapporten nedan om du behöver begära en komplettering.{% elif user['role']=='scout' %} Kontakta admin om rapporten behöver kompletteras.{% endif %}</p>{% elif full and user['role'] in ['scout','admin'] %}<div class="card" style="margin-top:20px"><h2 class="h3">Skapa rapport</h2><p class="muted">Rapporten sparas som utkast, kan kompletteras och exporteras till 8 eller 16 sidor i PDF. Skickade rapporter granskas av administratör innan klubben ser dem.</p><div class="buttons"><form method="post" action="/assignments/{{a['id']}}/reports"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="kind" value="player"><button class="btn">+ Spelarrapport (8 sidor)</button></form><form method="post" action="/assignments/{{a['id']}}/reports"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="kind" value="opposition"><button class="btn outline">+ Motståndarrapport (16 sidor)</button></form></div></div>{% endif %}
-<h2 class="h2">Rapporter kopplade till uppdraget</h2><div class="list">{% for r in reports %}<div class="list-item"><div><strong>{{'Spelarrapport' if r['kind']=='player' else 'Motståndarrapport'}} #{{r['id']}}</strong><div class="meta">{{r['scout_name']}} · Status: {{ {'approved':'Godkänd', 'submitted':'Inskickad', 'changes_requested':'Komplettering begärd', 'draft':'Utkast'}.get(r['status'], 'Okänd status') }}</div></div><a class="btn small outline" href="/reports/{{r['id']}}">Öppna →</a></div>{% else %}<div class="card">Ingen rapport är synlig ännu.</div>{% endfor %}</div>
+<h2 class="h2">Rapporter kopplade till uppdraget</h2><div class="list">{% for r in reports %}<div class="list-item"><div><strong>{{'Spelarrapport' if r['kind']=='player' else 'Motståndarrapport'}} #{{r['id']}}</strong><div class="meta">{{r['scout_name']}}{% if manage and r.scout_id not in members|map(attribute='id') %} · Ej tilldelad{% endif %} · Status: {{ {'approved':'Godkänd', 'submitted':'Inskickad', 'changes_requested':'Komplettering begärd', 'draft':'Utkast'}.get(r['status'], 'Okänd status') }}</div></div><a class="btn small outline" href="/reports/{{r['id']}}">Öppna →</a></div>{% else %}<div class="card">Ingen rapport är synlig ännu.</div>{% endfor %}</div>
 {% if comparisons %}{% include 'report_comparison.html' %}{% endif %}
 {% endblock %}

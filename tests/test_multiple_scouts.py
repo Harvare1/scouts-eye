@@ -159,3 +159,107 @@ def test_direct_selection_and_applications_can_be_combined(portal):
     create_report(extra, aid, "opposition")
     assert "Jämför 2 motståndarrapporter" in admin.get(url).text
     assert "motståndarrapporter" not in club.get(url).text
+
+
+def test_remove_first_scout_revokes_all_access_and_preserves_draft(portal, monkeypatch):
+    module, ids, club_id, client = portal
+    admin, club, first, second = map(client, ("admin", "klubb", "scout", "extra"))
+    monkeypatch.setenv("ANDRABLICKEN_AI_SCOUT", "scout")
+    url = post(admin, "/assignments/new", club_id=club_id, title="Privat uppdrag",
+               fixture="Laget – Rivalen", video_url="https://example.test/privat",
+               scout_id=[ids["scout"], ids["extra"]]).headers["location"]
+    aid = int(url.split("/")[-1])
+    remove = url+f"/unassign/{ids['scout']}"
+    assert remove in admin.get(url).text
+    for other in (first, second, club):
+        assert "/unassign/" not in other.get(url).text
+        assert post(other, remove).status_code == 403
+    assert admin.post(remove, data={"csrf":"invalid"}).status_code == 403
+    assert post(admin, url+f"/unassign/{ids['outsider']}").status_code == 409
+    rid = create_report(first, aid, "player")
+    report = f"/reports/{rid}"
+    post(first, report+"/save", recommendation="Bevarat utkast")
+    token = csrf_from(first.get(report+"/edit"))
+    def upload():
+        return first.post(report+"/attachment", data={"csrf":token},
+                          files={"file":("a.pdf", b"%PDF-1.4\n%%EOF\n", "application/pdf")},
+                          follow_redirects=False)
+    assert upload().status_code == 303
+    assert report+"/attachment" in first.get("/mallbibliotek").text
+    assert post(admin, remove).status_code == 303
+    assert post(admin, remove).status_code == 409
+    assert first.get(url).status_code == 403
+    assert post(first, url+"/reports", kind="player").status_code == 403
+    for suffix in ("", "/edit", "/pdf", "/attachment", "/ai", "/ai/status"):
+        assert first.get(report+suffix).status_code == 403
+    assert upload().status_code == 403
+    stale = first.post(report+"/save", data={"csrf":token, "recommendation":"Fel", "action":"submit"})
+    assert stale.status_code == 403
+    assert report+"/attachment" not in first.get("/mallbibliotek").text
+    assert "Privat uppdrag" not in first.get("/app").text
+    assert "Bevarat utkast" in admin.get(report).text
+    assert admin.get(report+"/attachment").status_code == 200
+    assert club.get(report).status_code == 403
+    assert "https://example.test/privat" in second.get(url).text
+    assert second.get(report).status_code == 403
+    assert create_report(second, aid, "player") != rid
+    assert post(admin, url+"/assign", scout_id=ids["scout"]).status_code == 303
+    assert "Bevarat utkast" in first.get(report+"/edit").text
+    with module.db() as con:
+        assert con.execute("SELECT scout_id FROM assignments WHERE id=?", (aid,)).fetchone()[0] == ids["extra"]
+        con.execute("UPDATE assignments SET purpose='academy' WHERE id=?", (aid,))
+    assert post(admin, remove).status_code == 403
+
+
+def test_remove_additional_and_last_scout_keeps_approved_delivery(portal):
+    module, ids, club_id, client = portal
+    admin, club, first, extra = map(client, ("admin", "klubb", "scout", "extra"))
+    url = post(admin, "/assignments/new", club_id=club_id, title="Redan delad", fixture="A – B",
+               scout_id=[ids["scout"], ids["extra"]]).headers["location"]
+    rid = create_report(first, int(url.split("/")[-1]), "opposition")
+    report = f"/reports/{rid}"
+    submit(first, rid, "Följ upp")
+    assert post(admin, report+"/review", decision="approve").status_code == 303
+    assert "Slutfört." not in admin.get(url).text
+    assert post(admin, url+f"/unassign/{ids['extra']}").status_code == 303
+    assert "Slutfört." in admin.get(url).text
+    assert extra.get(url).status_code == 403
+    assert first.get(report).status_code == 200
+    assert post(admin, url+f"/unassign/{ids['scout']}").status_code == 303
+    module.init_db()
+    assert first.get(report).status_code == 403
+    assert first.get(url).status_code == 403
+    assert f'href="{report}"' not in first.get("/scouts/me").text
+    assert "Redan delad" in dashboard_section(club.get("/app"), "completed-assignments")
+    assert club.get(report+"/pdf").status_code == 200
+    assert admin.get(report).status_code == 200
+    assert post(admin, url+"/open-applications").status_code == 409
+
+
+def test_no_publication_on_last_removal_and_explicit_reopening(portal):
+    module, ids, club_id, client = portal
+    admin, first, extra = map(client, ("admin", "scout", "extra"))
+    url = post(admin, "/assignments/new", club_id=club_id, title="Scouting X",
+               fixture="A – B", instructions="Privata detaljer").headers["location"]
+    for scout in (first, extra):
+        assert post(scout, url+"/apply").status_code == 303
+    assert post(admin, url+"/assign", scout_id=ids["scout"]).status_code == 303
+    rid = create_report(first, int(url.split("/")[-1]), "player")
+    assert post(admin, url+f"/unassign/{ids['scout']}").status_code == 303
+    assert "Öppna för ansökningar" in admin.get(url).text
+    for scout in (first, extra):
+        assert scout.get(url).status_code == 403
+        assert "Scouting X" not in scout.get("/app").text
+        assert post(scout, url+"/apply").status_code == 403
+        assert post(scout, url+"/open-applications").status_code == 403
+    assert post(admin, url+"/open-applications").status_code == 303
+    preview = first.get(url).text
+    assert "Ansök om uppdrag" in preview
+    assert "Privata detaljer" not in preview and f"/reports/{rid}" not in preview
+    assert "Intresseanmälan är registrerad" not in preview
+    assert "intresseanmälan är registrerad" in extra.get(url).text
+    assert post(first, url+"/reports", kind="player").status_code == 403
+    assert first.get(f"/reports/{rid}").status_code == 403
+    assert post(admin, url+"/assign", scout_id=ids["extra"]).status_code == 303
+    assert post(admin, url+"/open-applications").status_code == 409
+    assert "Privata detaljer" in extra.get(url).text

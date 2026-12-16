@@ -44,5 +44,10 @@ def test_multiscout_backup_is_only_taken_before_migration(tmp_path):
         before_multiscout(data, backups)
         assert (backups / "before-system/portal.sqlite3").is_file()
         db.execute("CREATE TABLE additional_scouts(assignment_id INTEGER,scout_id INTEGER)")
+        db.execute("CREATE TABLE assignments(id INTEGER,scout_id INTEGER)")
         before_multiscout(data, backups)
-        assert not (backups / "previous").exists()
+        assert (backups / "previous/portal.sqlite3").is_file()
+        db.execute("ALTER TABLE assignments ADD COLUMN applications_paused INTEGER NOT NULL DEFAULT 0")
+        before_multiscout(data, backups)
+        with closing(sqlite3.connect(backups / "before-system/portal.sqlite3")) as copy:
+            assert [row[1] for row in copy.execute("PRAGMA table_info(assignments)")] == ["id","scout_id"]

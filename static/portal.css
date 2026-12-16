@@ -74,3 +74,8 @@ form{margin:0}.form-row{display:grid;grid-template-columns:1fr 1fr;gap:15px}.fie
 .compare-scroll th:first-child{min-width:clamp(7rem,15vw,13rem);position:sticky;left:0}
 .compare-scroll thead th{position:sticky;top:0;z-index:1}
 .compare-scroll thead th:first-child{z-index:2}
+.assigned-member{display:flex;align-items:baseline;justify-content:space-between;gap:8px 18px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding:10px 0;overflow-wrap:anywhere}
+.unassign>summary{cursor:pointer;color:var(--danger);padding:8px 0;font-weight:650;font-size:.92rem}
+.unassign[open]{flex:1 1 100%;min-width:0}
+.unassign form{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:0 16px 16px}
+.unassign .btn{background:var(--danger);border-color:var(--danger);color:var(--bg)}

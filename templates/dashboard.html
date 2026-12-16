@@ -24,7 +24,7 @@
 
 <section id="active-assignments">
 <div class="panel-head"><div><span class="eyebrow">Arbetskö</span><h2 class="h2">Aktiva uppdrag</h2></div>{% if user['role'] in ['club','admin'] %}<a class="btn" href="/assignments/new">+ Nytt uppdrag</a>{% endif %}</div>
-<div class="list">{% for a in active_assignments %}<div class="list-item"><div><strong>{{a['title']}}</strong><div class="meta">{{a['fixture']}} · {{a['club_name']}} · {% if a['scout_name'] %}Scouter: {{a['scout_name']}}{% else %}Väntar på tilldelning av Andrablicken{% endif %}</div></div><span class="tag {{'sent' if a['scout_name'] else 'draft'}}">{{'Pågår' if a['scout_name'] else 'Ej tilldelad'}}</span><a class="btn outline small" href="/assignments/{{a['id']}}">Visa uppdrag →</a></div>{% else %}<div class="card">Inga aktiva uppdrag.</div>{% endfor %}</div>
+<div class="list">{% for a in active_assignments %}<div class="list-item"><div><strong>{{a['title']}}</strong><div class="meta">{{a['fixture']}} · {{a['club_name']}} · {% if a['scout_name'] %}Scouter: {{a['scout_name']}}{% elif a.applications_paused %}Privat · stängt för ansökningar{% else %}Väntar på tilldelning av Andrablicken{% endif %}</div></div><span class="tag {{'sent' if a['scout_name'] else 'draft'}}">{{'Pågår' if a['scout_name'] else 'Ej tilldelad'}}</span><a class="btn outline small" href="/assignments/{{a['id']}}">Visa uppdrag →</a></div>{% else %}<div class="card">Inga aktiva uppdrag.</div>{% endfor %}</div>
 </section>
 
 <section id="completed-assignments" class="completed-assignments">

@@ -191,6 +191,8 @@ def init_db():
             con.execute("ALTER TABLE assignments ADD COLUMN scout_request TEXT NOT NULL DEFAULT ''")
         if 'purpose' not in assignment_columns:
             con.execute("ALTER TABLE assignments ADD COLUMN purpose TEXT NOT NULL DEFAULT 'club'")
+        if 'applications_paused' not in assignment_columns:
+            con.execute('ALTER TABLE assignments ADD COLUMN applications_paused INTEGER NOT NULL DEFAULT 0')
         if 'public_description' not in assignment_columns:
             con.execute("ALTER TABLE assignments ADD COLUMN public_description TEXT NOT NULL DEFAULT ''")
         report_columns={row['name'] for row in con.execute('PRAGMA table_info(reports)')}
@@ -291,7 +293,7 @@ def can_access_assignment(user,a,full=False):
     if user['role']=='admin':return True
     if user['role']=='club':return user['club_id']==a['club_id']
     if a['assigned_to_me']:return True
-    return not full and a['purpose']=='club' and a['scout_id'] is None
+    return not full and a['purpose']=='club' and a['scout_id'] is None and not a['applications_paused']
 
 def available_scouts(con,aid=None):
     return con.execute('''SELECT u.id,u.name,u.email,ap.id IS NOT NULL AS applied
@@ -320,12 +322,28 @@ def add_scouts(con,aid,ids):
             raise HTTPException(400,'Välj endast aktiva scouter.')
     count=len(new)
     if new and a['scout_id'] is None:
-        con.execute('UPDATE assignments SET scout_id=? WHERE id=?',(new.pop(0),aid))
+        con.execute('UPDATE assignments SET scout_id=?,applications_paused=0 WHERE id=?',(new.pop(0),aid))
     con.executemany('INSERT INTO additional_scouts(assignment_id,scout_id) VALUES (?,?)',[(aid,sid) for sid in new])
     return count
 
+def report_row(con,rid):
+    return con.execute('''SELECT r.*,a.club_id,a.title AS assignment_title,a.fixture,a.video_url,
+        author.name AS author_name,m.scout_id IS NOT NULL AS author_assigned
+        FROM reports r JOIN assignments a ON a.id=r.assignment_id JOIN users author ON author.id=r.scout_id
+        LEFT JOIN assignment_scouts m ON m.assignment_id=r.assignment_id AND m.scout_id=r.scout_id
+        WHERE r.id=?''',(rid,)).fetchone()
+
 def fetch_report(rid):
-    with db() as con:return con.execute('SELECT r.*,a.club_id,a.title AS assignment_title,a.fixture,a.video_url,author.name AS author_name FROM reports r JOIN assignments a ON a.id=r.assignment_id JOIN users author ON author.id=r.scout_id WHERE r.id=?',(rid,)).fetchone()
+    with db() as con:return report_row(con,rid)
+
+def lock_editable_report(con,user,rid):
+    # Recheck after reading a potentially slow request body, under the same lock as removal.
+    con.execute('BEGIN IMMEDIATE')
+    report=report_row(con,rid)
+    if not report:raise HTTPException(404)
+    if not can_view_report(user,report):raise HTTPException(403)
+    if report['status'] not in ('draft','changes_requested'):raise HTTPException(409,'Rapporten är låst.')
+    return report
 
 def can_view_scout_profile(user,scout_id):
     if user['role']=='admin' or (user['role']=='scout' and user['id']==scout_id):return True
@@ -346,7 +364,8 @@ def scout_profile_data(scout_id,club_id=None):
         profile=con.execute('SELECT * FROM scout_profiles WHERE user_id=?',(scout_id,)).fetchone()
         club_filter=' AND a.club_id=?' if club_id is not None else ''
         params=(scout_id,club_id) if club_id is not None else (scout_id,)
-        verified_reports=con.execute('''SELECT r.id,r.kind,r.updated_at,a.id AS assignment_id,a.title,a.fixture,a.match_date,c.name AS club_name
+        verified_reports=con.execute('''SELECT r.id,r.kind,r.updated_at,a.id AS assignment_id,a.title,a.fixture,a.match_date,c.name AS club_name,
+                EXISTS(SELECT 1 FROM assignment_scouts m WHERE m.assignment_id=a.id AND m.scout_id=r.scout_id) AS author_assigned
             FROM reports r JOIN assignments a ON a.id=r.assignment_id JOIN clubs c ON c.id=a.club_id
             WHERE r.scout_id=? AND r.status='approved' AND a.purpose='club' '''+club_filter+' ORDER BY r.updated_at DESC,r.id DESC',params).fetchall()
         verified_assignments=con.execute('''SELECT a.id,a.title,a.fixture,a.match_date,c.name AS club_name,MAX(r.updated_at) AS verified_at,COUNT(r.id) AS report_count
@@ -360,7 +379,7 @@ def profile_lines(value):
 
 def can_view_report(user,r):
     if user['role']=='admin':return True
-    if user['role']=='scout':return r['scout_id']==user['id']
+    if user['role']=='scout':return r['scout_id']==user['id'] and r['author_assigned']
     return user['role']=='club' and user['club_id']==r['club_id'] and r['status']=='approved'
 
 def safe_video_url(value):
@@ -435,7 +454,9 @@ def template_library(request:Request):
         if u['role']=='admin':
             editable_reports=con.execute(query+' ORDER BY r.updated_at DESC').fetchall()
         elif u['role']=='scout':
-            editable_reports=con.execute(query+' AND r.scout_id=? ORDER BY r.updated_at DESC',(u['id'],)).fetchall()
+            editable_reports=con.execute(query+''' AND r.scout_id=? AND EXISTS (
+                SELECT 1 FROM assignment_scouts m WHERE m.assignment_id=r.assignment_id AND m.scout_id=r.scout_id)
+                ORDER BY r.updated_at DESC''',(u['id'],)).fetchall()
         else:
             editable_reports=[]
     return page(request,'template_library.html',editable_reports=editable_reports)
@@ -703,7 +724,7 @@ def dashboard(request:Request):
         query+='AND a.club_id=:club '
         params['club']=u['club_id']
     elif u['role']=='scout':
-        query+='AND (a.scout_id IS NULL OR assigned_to_me) '
+        query+='AND ((a.scout_id IS NULL AND a.applications_paused=0) OR assigned_to_me) '
         params['viewer']=u['id']
     with db() as con:
         assignments=con.execute(query+'ORDER BY a.id DESC',params).fetchall()
@@ -713,12 +734,12 @@ def dashboard(request:Request):
                 a.title,a.fixture,c.name AS club_name,u.name AS scout_name,u.email AS scout_email
                 FROM applications ap JOIN assignments a ON a.id=ap.assignment_id
                 JOIN clubs c ON c.id=a.club_id JOIN users u ON u.id=ap.scout_id
-                WHERE a.purpose='club' AND a.scout_id IS NULL AND u.role='scout' AND u.active=1 ORDER BY ap.created_at DESC''').fetchall()
+                WHERE a.purpose='club' AND a.scout_id IS NULL AND a.applications_paused=0 AND u.role='scout' AND u.active=1 ORDER BY ap.created_at DESC''').fetchall()
             academy_exam_count=con.execute("SELECT COUNT(*) AS c FROM academy_examinations WHERE status='submitted'").fetchone()['c']
         elif u['role']=='club':
             reports=con.execute("SELECT r.*,a.title AS assignment_title,c.name AS club_name,author.name AS author_name FROM reports r JOIN users author ON author.id=r.scout_id JOIN assignments a ON a.id=r.assignment_id JOIN clubs c ON c.id=a.club_id WHERE a.club_id=? AND a.purpose='club' AND r.status=? ORDER BY r.id DESC",(u['club_id'],'approved')).fetchall()
         else:
-            reports=con.execute("SELECT r.*,a.title AS assignment_title,c.name AS club_name,author.name AS author_name FROM reports r JOIN users author ON author.id=r.scout_id JOIN assignments a ON a.id=r.assignment_id JOIN clubs c ON c.id=a.club_id WHERE r.scout_id=? AND a.purpose='club' ORDER BY r.id DESC",(u['id'],)).fetchall()
+            reports=con.execute("SELECT r.*,a.title AS assignment_title,c.name AS club_name,author.name AS author_name FROM reports r JOIN users author ON author.id=r.scout_id JOIN assignments a ON a.id=r.assignment_id JOIN clubs c ON c.id=a.club_id JOIN assignment_scouts m ON m.assignment_id=a.id AND m.scout_id=r.scout_id WHERE r.scout_id=? AND a.purpose='club' ORDER BY r.id DESC",(u['id'],)).fetchall()
     completed_assignments=[a for a in assignments if a['completed']]
     completed_assignments.sort(key=lambda a:(a['completed_at'] or '',a['id']),reverse=True)
     active_assignments=[a for a in assignments if not a['completed']]
@@ -777,11 +798,12 @@ def assignment_detail(request:Request,aid:int):
         query='''SELECT r.*,u.name AS scout_name FROM reports r JOIN users u ON u.id=r.scout_id
                  WHERE r.assignment_id=:aid'''
         if u['role']=='club':query+=" AND r.status='approved'"
-        elif u['role']=='scout':query+=' AND r.scout_id=:uid'
+        elif u['role']=='scout':
+            query+=' AND r.scout_id=:uid' if full else ' AND 0'
         reports=con.execute(query+' ORDER BY r.id DESC',{'aid':aid,'uid':u['id']}).fetchall()
         members=[]
         if u['role'] in ('admin','club'):
-            members=con.execute('''SELECT u.id,u.name FROM assignment_scouts m JOIN users u ON u.id=m.scout_id
+            members=con.execute('''SELECT u.id,u.name,u.username FROM assignment_scouts m JOIN users u ON u.id=m.scout_id
                 WHERE m.assignment_id=? ORDER BY u.name COLLATE NOCASE,u.id''',(aid,)).fetchall()
         manage=u['role']=='admin' and a['purpose']=='club'
         scouts=available_scouts(con,aid) if manage else []
@@ -798,6 +820,7 @@ async def apply(request:Request,aid:int,csrf:str=Form(...)):
         a=assignment_for(con,aid,u)
         if not a:raise HTTPException(404)
         if a['purpose']!='club':raise HTTPException(403)
+        if a['applications_paused']:raise HTTPException(403)
         if a['scout_id']:raise HTTPException(409,'Uppdraget är redan tillsatt.')
         con.execute('INSERT OR IGNORE INTO applications(assignment_id,scout_id,created_at) VALUES (?,?,?)',(aid,u['id'],datetime.now().isoformat(timespec='minutes')))
     notice(request,'Intresseanmälan skickad till Andrablicken.')
@@ -824,6 +847,41 @@ async def assign_many(request:Request,aid:int,csrf:str=Form(...),scout_id:list[s
 @app.post('/assignments/{aid}/assign/{scout_id}')
 async def assign(request:Request,aid:int,scout_id:int,csrf:str=Form(...)):
     return assign_selected(request,aid,csrf,[str(scout_id)])
+
+@app.post('/assignments/{aid}/unassign/{scout_id}')
+async def unassign(request:Request,aid:int,scout_id:int,csrf:str=Form(...)):
+    require_user(request,('admin',));check_token(request,csrf)
+    with db() as con:
+        con.execute('BEGIN IMMEDIATE')
+        a=con.execute('SELECT scout_id,purpose FROM assignments WHERE id=?',(aid,)).fetchone()
+        if not a:raise HTTPException(404)
+        if a['purpose']!='club':raise HTTPException(403,'Examinationer är personliga.')
+        if a['scout_id']==scout_id:
+            # Keep the first slot filled while anyone is still assigned.
+            next_scout=con.execute('''SELECT scout_id FROM additional_scouts
+                WHERE assignment_id=? ORDER BY scout_id LIMIT 1''',(aid,)).fetchone()
+            if next_scout:
+                con.execute('DELETE FROM additional_scouts WHERE assignment_id=? AND scout_id=?',(aid,next_scout[0]))
+            con.execute('UPDATE assignments SET scout_id=?,applications_paused=? WHERE id=?',
+                        (next_scout[0] if next_scout else None,int(not next_scout),aid))
+        else:
+            deleted=con.execute('DELETE FROM additional_scouts WHERE assignment_id=? AND scout_id=?',(aid,scout_id))
+            if not deleted.rowcount:raise HTTPException(409,'Scouten är inte längre tilldelad uppdraget.')
+        # A previously accepted application must not return to the pending queue.
+        con.execute('DELETE FROM applications WHERE assignment_id=? AND scout_id=?',(aid,scout_id))
+    notice(request,'Scouten har tagits bort från uppdraget. Befintliga rapporter finns kvar.')
+    return go(f'/assignments/{aid}')
+
+@app.post('/assignments/{aid}/open-applications')
+async def open_applications(request:Request,aid:int,csrf:str=Form(...)):
+    require_user(request,('admin',));check_token(request,csrf)
+    with db() as con:
+        changed=con.execute('''UPDATE assignments SET applications_paused=0
+            WHERE id=? AND purpose='club' AND scout_id IS NULL AND applications_paused=1
+            AND NOT EXISTS (SELECT 1 FROM reports WHERE assignment_id=? AND status='approved')''',(aid,aid))
+        if not changed.rowcount:raise HTTPException(409,'Uppdraget kan inte öppnas för ansökningar.')
+    notice(request,'Uppdraget är öppet för ansökningar.')
+    return go(f'/assignments/{aid}')
 
 @app.post('/assignments/{aid}/video')
 async def edit_video(request:Request,aid:int,video_url:str=Form(''),csrf:str=Form(...)):
@@ -858,7 +916,7 @@ async def create_report(request:Request,aid:int,kind:str=Form(...),csrf:str=Form
 def edit_report(request:Request,rid:int):
     u=require_user(request,('scout','admin'));r=fetch_report(rid)
     if not r:raise HTTPException(404)
-    if u['role']!='admin' and r['scout_id']!=u['id']:raise HTTPException(403)
+    if not can_view_report(u,r):raise HTTPException(403)
     if r['status'] in ('approved','submitted'):raise HTTPException(409,'Rapporten är låst under granskning eller efter godkännande.')
     with db() as con:academy_exam=con.execute('SELECT id,status FROM academy_examinations WHERE report_id=?',(rid,)).fetchone()
     can_analyze = False
@@ -936,7 +994,7 @@ def analyze_decision(request: Request, rid: int, job: int, choice: str=Form(...)
 async def save_report(request:Request,rid:int):
     u=require_user(request,('scout','admin'));r=fetch_report(rid)
     if not r:raise HTTPException(404)
-    if u['role']!='admin' and r['scout_id']!=u['id']:raise HTTPException(403)
+    if not can_view_report(u,r):raise HTTPException(403)
     if r['status'] in ('approved','submitted'):raise HTTPException(409,'Rapporten är låst.')
     form=await request.form();check_token(request,str(form.get('csrf','')))
     kind=r['kind'];fields=PLAYER_FIELDS if kind=='player' else OPP_FIELDS
@@ -955,6 +1013,7 @@ async def save_report(request:Request,rid:int):
     status='submitted' if action=='submit' and not issues else 'draft'
     now=datetime.now().isoformat(timespec='minutes')
     with db() as con:
+        r=lock_editable_report(con,u,rid)
         review_note=r['review_note'] if issues or action=='ai' else ''
         con.execute('UPDATE reports SET payload=?,status=?,review_note=?,updated_at=? WHERE id=?',(json.dumps(payload,ensure_ascii=False),status,review_note,now,rid))
         if exam and action=='submit':
@@ -1005,16 +1064,18 @@ def report_attachment(request:Request,rid:int):
 async def upload_attachment(request:Request,rid:int,file:UploadFile=File(...),csrf:str=Form(...),return_to:str=Form('')):
     u=require_user(request,('scout','admin'));check_token(request,csrf);r=fetch_report(rid)
     if not r:raise HTTPException(404)
-    if u['role']!='admin' and r['scout_id']!=u['id']:raise HTTPException(403)
+    if not can_view_report(u,r):raise HTTPException(403)
     if r['status'] not in ('draft','changes_requested'):raise HTTPException(409,'Rapporten kan inte ändras nu.')
     if not file.filename or not file.filename.lower().endswith('.pdf'):raise HTTPException(400,'Endast PDF är tillåtet.')
     content=await file.read(8*1024*1024+1)
     if len(content)>8*1024*1024 or not content.startswith(b'%PDF-'):
         raise HTTPException(400,'Filen måste vara en PDF på högst 8 MB.')
     fname=uuid.uuid4().hex+'.pdf'
-    (UPLOADS/fname).write_bytes(content)
-    old=r['uploaded_file']
-    with db() as con:con.execute('UPDATE reports SET uploaded_file=?,updated_at=? WHERE id=?',(fname,datetime.now().isoformat(timespec='minutes'),rid))
+    with db() as con:
+        r=lock_editable_report(con,u,rid)
+        old=r['uploaded_file']
+        (UPLOADS/fname).write_bytes(content)
+        con.execute('UPDATE reports SET uploaded_file=?,updated_at=? WHERE id=?',(fname,datetime.now().isoformat(timespec='minutes'),rid))
     if old:
         try:(UPLOADS/Path(old).name).unlink(missing_ok=True)
         except OSError:pass

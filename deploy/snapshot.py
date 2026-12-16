@@ -53,7 +53,8 @@ def snapshot(data: Path, destination: Path) -> None:
 def before_multiscout(data: Path, destination: Path) -> None:
     db = (data / "portal.sqlite3").as_uri() + "?mode=ro"
     with closing(sqlite3.connect(db, uri=True)) as live:
-        if live.execute("PRAGMA table_info(additional_scouts)").fetchone():
+        columns = {row[1] for row in live.execute("PRAGMA table_info(assignments)")}
+        if "applications_paused" in columns and live.execute("PRAGMA table_info(additional_scouts)").fetchone():
             return
     snapshot(data, destination)
     print("Pre-migration recovery copy verified")

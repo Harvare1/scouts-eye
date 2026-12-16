@@ -159,6 +159,9 @@ jobs:
           with app.db() as con:
               con.execute("SELECT assignment_id,scout_id FROM assignment_scouts LIMIT 1").fetchone()
               assert not con.execute("SELECT id,scout_id FROM assignments WHERE scout_id IS NOT NULL EXCEPT SELECT assignment_id,scout_id FROM assignment_scouts").fetchone()
+              con.execute("SELECT applications_paused FROM assignments LIMIT 1").fetchone()
+              assert not con.execute("SELECT assignment_id FROM assignment_scouts GROUP BY assignment_id,scout_id HAVING COUNT(*) > 1").fetchone()
+              assert any(route.path == "/assignments/{aid}/unassign/{scout_id}" for route in app.app.routes)
               print("Assignment roster verified")
           if os.getenv("ANDRABLICKEN_AI_SCOUT"):
               with app.db() as con:
