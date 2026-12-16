@@ -60,6 +60,10 @@ jobs:
           git -C "$repository_dir" fetch --prune origin
           git -C "$repository_dir" checkout --detach "$DEPLOY_SHA"
 
+          if [ -f /opt/andrablicken/data/portal.sqlite3 ]; then
+            python3 -I "$repository_dir/deploy/snapshot.py" --before-multiscout
+          fi
+
           session_secret=''
           if [ -f "$runtime_env" ]; then
             session_secret=$(sed -n 's/^ANDRABLICKEN_SESSION_SECRET=//p' "$runtime_env" | head -n 1)
@@ -150,6 +154,12 @@ jobs:
           docker compose --project-name andrablicken --file "$compose_file" exec -T andrablicken \
             python -c 'import app, os
           app.tmpl.get_template("second_look.html")
+          for name in ("assignment.html","scout_choices.html","report_comparison.html"):
+              app.tmpl.get_template(name)
+          with app.db() as con:
+              con.execute("SELECT assignment_id,scout_id FROM assignment_scouts LIMIT 1").fetchone()
+              assert not con.execute("SELECT id,scout_id FROM assignments WHERE scout_id IS NOT NULL EXCEPT SELECT assignment_id,scout_id FROM assignment_scouts").fetchone()
+              print("Assignment roster verified")
           if os.getenv("ANDRABLICKEN_AI_SCOUT"):
               with app.db() as con:
                   users = [u for u in con.execute("SELECT role,username FROM users WHERE active=1") if app.ai.configured(u)]

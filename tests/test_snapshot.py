@@ -3,7 +3,7 @@ from contextlib import closing
 
 import pytest
 
-from deploy.snapshot import snapshot
+from deploy.snapshot import before_multiscout, snapshot
 
 
 def test_snapshot_includes_wal_and_files_and_preserves_previous_copy(tmp_path):
@@ -30,3 +30,19 @@ def test_snapshot_includes_wal_and_files_and_preserves_previous_copy(tmp_path):
         with pytest.raises(ValueError):
             snapshot(data, backups)
         assert (copy / "uploads/b.pdf").read_bytes() == b"report"
+
+
+def test_multiscout_backup_is_only_taken_before_migration(tmp_path):
+    data = tmp_path / "live"
+    data.mkdir()
+    backups = tmp_path / "private"
+    with closing(sqlite3.connect(data / "portal.sqlite3")) as db:
+        db.executescript("""
+            CREATE TABLE reports(uploaded_file TEXT);
+            CREATE TABLE scout_profiles(cv_file TEXT);
+        """)
+        before_multiscout(data, backups)
+        assert (backups / "before-system/portal.sqlite3").is_file()
+        db.execute("CREATE TABLE additional_scouts(assignment_id INTEGER,scout_id INTEGER)")
+        before_multiscout(data, backups)
+        assert not (backups / "previous").exists()

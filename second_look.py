@@ -59,7 +59,8 @@ def authorized(con, user, rid):
         raise HTTPException(403)
     row = con.execute("""SELECT r.*, a.club_id, a.video_url FROM reports r JOIN assignments a ON a.id=r.assignment_id
         JOIN users u ON u.id=r.scout_id
-        WHERE r.id=? AND r.scout_id=? AND a.scout_id=r.scout_id AND a.purpose='club'
+        JOIN assignment_scouts m ON m.assignment_id=a.id AND m.scout_id=r.scout_id
+        WHERE r.id=? AND r.scout_id=? AND a.purpose='club'
         AND a.club_id IS NOT NULL AND u.active=1 AND u.role='scout' AND u.username=?
         AND NOT EXISTS(SELECT 1 FROM academy_examinations WHERE report_id=r.id)""",
         (rid, user["id"], user["username"])).fetchone()

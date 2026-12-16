@@ -51,3 +51,26 @@ form{margin:0}.form-row{display:grid;grid-template-columns:1fr 1fr;gap:15px}.fie
 .completed-assignments{margin-top:42px}.completed-assignment .buttons.compact{margin:0}.completed-assignment .tag{white-space:nowrap}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 @media(max-width:540px){.resume-strip{align-items:stretch;flex-direction:column}.resume-strip .btn{width:100%}}
+
+/* Tilldelning och jämförelse av rapporter */
+.assign-panel,.report-comparison{margin-top:20px}
+.scout-picker{margin:0 0 20px}
+.scout-picker>summary,.report-comparison>summary{cursor:pointer;color:var(--lime);font-weight:750;padding:10px 0}
+.scout-options{border:0;min-width:0;padding:0;margin:14px 0}
+.scout-options legend{margin-bottom:8px;color:var(--muted)}
+.scout-list,.compare-scroll{overflow:auto;max-height:20rem;border:1px solid var(--border);border-radius:12px;background:var(--bg2)}
+.scout-option,.scout-option label{display:flex;align-items:center;gap:12px;min-width:0}
+.scout-option{padding:0 16px}
+.scout-option+.scout-option{border-top:1px solid var(--border)}
+.scout-option label{cursor:pointer;flex:1;padding:13px 0;overflow-wrap:anywhere}
+.scout-option input[type=checkbox]{flex:none;width:20px;height:20px;accent-color:var(--lime);margin:0}
+.scout-option small{display:block;margin-top:3px}
+.scout-option:has(:checked){background:#354a38}
+.scout-option a{flex:none}
+.compare-scroll{max-height:65vh}
+.compare-scroll table{border-spacing:0;width:100%;text-align:left}
+.compare-scroll td,.compare-scroll th{padding:14px;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere;min-width:clamp(12rem,26vw,22rem);border-bottom:1px solid var(--border)}
+.compare-scroll th{background:var(--panel)}
+.compare-scroll th:first-child{min-width:clamp(7rem,15vw,13rem);position:sticky;left:0}
+.compare-scroll thead th{position:sticky;top:0;z-index:1}
+.compare-scroll thead th:first-child{z-index:2}

@@ -1,0 +1,161 @@
+from contextlib import ExitStack
+
+import pytest
+from fastapi.testclient import TestClient
+
+from test_report_editor import create_report
+from test_workflow import csrf_from, dashboard_section, load_application, login
+
+
+@pytest.fixture
+def portal(monkeypatch, tmp_path):
+    module = load_application(monkeypatch, tmp_path)
+    with module.db() as con:
+        for name in ("extra", "outsider", "inactive"):
+            con.execute("""INSERT INTO users(name,username,email,password_hash,role,active)
+                SELECT ?,?,?,password_hash,'scout',? FROM users WHERE username='scout'""",
+                (name.title(), name, name+"@example.test", name != "inactive"))
+        ids = dict(con.execute("SELECT username,id FROM users"))
+        club = con.execute("SELECT club_id FROM users WHERE username='klubb'").fetchone()[0]
+    with ExitStack() as stack:
+        def client(name):
+            c = stack.enter_context(TestClient(module.app))
+            login(c, name)
+            return c
+        yield module, ids, club, client
+
+
+def post(c, url, **data):
+    return c.post(url, data={"csrf": csrf_from(c.get("/app")), **data}, follow_redirects=False)
+
+
+def submit(c, rid, recommendation):
+    response = post(c, f"/reports/{rid}/save", action="submit", recommendation=recommendation)
+    assert response.headers["location"] == f"/reports/{rid}"
+
+
+def test_separate_delivery_and_comparison(portal, monkeypatch):
+    module, ids, club_id, client = portal
+    admin, club, first, second = map(client, ("admin", "klubb", "scout", "extra"))
+    new = admin.get("/assignments/new")
+    assert 'type="checkbox" name="scout_id"' in new.text
+    assert "inactive@example.test" not in new.text
+    created = post(admin, "/assignments/new", club_id=club_id, title="Dubbelanalys",
+                   fixture="A – B", video_url="https://example.test/match", instructions="Se pressen",
+                   scout_id=[ids["scout"], ids["extra"], ids["extra"]])
+    url = created.headers["location"]
+    aid = int(url.split("/")[-1])
+    module.init_db()
+    with module.db() as con:
+        assert sorted(row[0] for row in con.execute(
+            "SELECT scout_id FROM assignment_scouts WHERE assignment_id=?", (aid,)
+        )) == sorted([ids["scout"], ids["extra"]])
+    for c in (first, second):
+        page = c.get(url)
+        assert "https://example.test/match" in page.text and "Se pressen" in page.text
+        assert "Tilldela valda scouter" not in page.text
+        assert "Dubbelanalys" in dashboard_section(c.get("/app"), "active-assignments")
+    assert "Extra" not in first.get(url).text
+    assert club.get(f"/scouts/{ids['extra']}").status_code == 200
+    rid = create_report(first, aid, "player")
+    submit(first, rid, "Värva spelaren")
+    assert post(admin, f"/reports/{rid}/review", decision="approve").status_code == 303
+    assert club.get(f"/reports/{rid}/pdf").status_code == 200
+    assert "Dubbelanalys" in dashboard_section(first.get("/app"), "completed-assignments")
+    for c in (admin, second, club):
+        assert "Dubbelanalys" in dashboard_section(c.get("/app"), "active-assignments")
+    assert f'/reports/{rid}"' not in second.get("/app").text
+    assert second.get(f"/reports/{rid}/pdf").status_code == 403
+    assert post(first, url+"/reports", kind="player").status_code == 409
+    rid2 = create_report(second, aid, "player")
+    assert rid != rid2
+    upload = second.post(f"/reports/{rid2}/attachment",
+                         data={"csrf":csrf_from(second.get(url))},
+                         files={"file":("bilaga.pdf", b"%PDF-1.4\n%%EOF\n", "application/pdf")},
+                         follow_redirects=False)
+    assert upload.status_code == 303
+    monkeypatch.setenv("ANDRABLICKEN_AI_SCOUT", "extra")
+    monkeypatch.setenv("ANDRABLICKEN_OPENAI_API_KEY", "test")
+    with module.db() as con:
+        user = con.execute("SELECT * FROM users WHERE id=?", (ids["extra"],)).fetchone()
+        assert module.ai.authorized(con, user, rid2)["scout_id"] == ids["extra"]
+    for c in (first, club):
+        for suffix in ("", "/edit", "/pdf", "/attachment"):
+            assert c.get(f"/reports/{rid2}"+suffix).status_code == 403
+        assert post(c, f"/reports/{rid2}/save", recommendation="Fel").status_code == 403
+    submit(second, rid2, "Avvakta och följ upp")
+    compare = admin.get(url).text
+    assert "Jämför 2 spelarrapporter" in compare
+    assert "Värva spelaren" in compare and "Avvakta och följ upp" in compare
+    for c in (club, first, second):
+        assert "Jämför 2" not in c.get(url).text
+    assert club.get(f"/reports/{rid2}").status_code == 403
+    assert post(admin, f"/reports/{rid2}/review", decision="approve").status_code == 303
+    for c in (club, first, second, admin):
+        assert "Dubbelanalys" in dashboard_section(c.get("/app"), "completed-assignments")
+    assert club.get(f"/reports/{rid2}/pdf").status_code == 200
+    assert post(admin, f"/reports/{rid}/review", decision="changes").status_code == 303
+    assert "Dubbelanalys" in dashboard_section(first.get("/app"), "active-assignments")
+    assert "Dubbelanalys" in dashboard_section(second.get("/app"), "completed-assignments")
+    assert club.get(f"/reports/{rid}").status_code == 403
+    assert club.get(f"/reports/{rid2}").status_code == 200
+
+
+def test_admin_adds_without_application_to_existing_assignment(portal):
+    module, ids, _, client = portal
+    admin, scout, extra, outsider, club = map(client, ("admin", "scout", "extra", "outsider", "klubb"))
+    with module.db() as con:
+        aid = con.execute("SELECT id FROM assignments WHERE scout_id=?", (ids["scout"],)).fetchone()[0]
+    url = f"/assignments/{aid}"
+    rid = create_report(scout, aid, "player")
+    submit(scout, rid, "Behåll")
+    post(admin, f"/reports/{rid}/review", decision="approve")
+    assert "Slutfört." in admin.get(url).text
+    assert "extra@example.test" in admin.get(url).text
+    for c in (club, scout, outsider):
+        assert post(c, url+"/assign", scout_id=[ids["extra"]]).status_code == 403
+        assert post(c, url+f"/assign/{ids['extra']}").status_code == 403
+    assert admin.post(url+"/assign", data={"csrf":"invalid","scout_id":ids["extra"]}).status_code == 403
+    for invalid in (ids["inactive"], ids["klubb"], ids["admin"], "bad", "999999"):
+        assert post(admin, url+"/assign", scout_id=[ids["extra"], invalid]).status_code == 400
+        assert extra.get(url).status_code == 403
+    assert post(admin, url+"/assign", scout_id=[ids["extra"]]).status_code == 303
+    assert post(admin, url+f"/assign/{ids['extra']}").status_code == 303
+    assert "extra@example.test" not in admin.get(url).text
+    assert "Slutfört." not in admin.get(url).text
+    assert "Slutfört." in scout.get(url).text
+    assert club.get(f"/reports/{rid}").status_code == 200
+    assert "Skapa rapport" in extra.get(url).text
+    assert outsider.get(url).status_code == 403
+    assert post(outsider, url+"/reports", kind="player").status_code == 403
+    assert post(outsider, url+"/apply").status_code == 409
+    with module.db() as con:
+        assert con.execute("SELECT count(*) FROM assignment_scouts WHERE assignment_id=?", (aid,)).fetchone()[0] == 2
+        con.execute("UPDATE assignments SET purpose='academy' WHERE id=?", (aid,))
+    assert post(admin, url+"/assign", scout_id=ids["outsider"]).status_code == 403
+    assert post(admin, url+f"/assign/{ids['outsider']}").status_code == 403
+    assert "Tilldela valda scouter" not in admin.get(url).text
+
+
+def test_direct_selection_and_applications_can_be_combined(portal):
+    module, ids, club_id, client = portal
+    admin, scout, extra, club = map(client, ("admin", "scout", "extra", "klubb"))
+    new = {"club_id":club_id, "title":"Öppet uppdrag", "fixture":"A – B"}
+    assert post(admin, "/assignments/new", **new, scout_id=[ids["extra"], ids["inactive"]]).status_code == 400
+    with module.db() as con:
+        assert not con.execute("SELECT id FROM assignments WHERE title=?", (new["title"],)).fetchone()
+    url = post(club, "/assignments/new", **new).headers["location"]
+    assert post(scout, url+"/apply").status_code == 303
+    assert "Har sökt" in admin.get(url).text
+    assert post(admin, url+"/assign", scout_id=[ids["extra"]]).status_code == 303
+    assert "Har sökt" in admin.get(url).text
+    assert scout.get(url).status_code == 403
+    assert post(admin, url+f"/assign/{ids['scout']}").status_code == 303
+    assert "Har sökt" not in admin.get(url).text
+    assert "Skapa rapport" in scout.get(url).text
+    assert "Skapa rapport" in extra.get(url).text
+    aid = int(url.split("/")[-1])
+    create_report(scout, aid, "opposition")
+    create_report(extra, aid, "opposition")
+    assert "Jämför 2 motståndarrapporter" in admin.get(url).text
+    assert "motståndarrapporter" not in club.get(url).text

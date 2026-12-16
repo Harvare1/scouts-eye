@@ -1,0 +1,19 @@
+{% for group in comparisons %}
+<details class="card report-comparison">
+  <summary>Jämför {{ group.columns|length }} {{ group.label }}</summary>
+  <p class="small muted">Visas bara för dig som admin. Öppna varje rapport för att granska och dela den separat.</p>
+  <div class="compare-scroll" role="region" aria-label="Jämförelse av {{ group.label }}" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Rapportfält</th>
+      {% for r in group.columns %}
+        <th scope="col"><a href="/reports/{{ r.id }}">{{ r.scout_name }} · #{{ r.id }} ↗</a>
+          <div class="meta">{{ {'approved':'Godkänd','submitted':'Inskickad','changes_requested':'Komplettering begärd','draft':'Utkast'}[r.status] }}</div>
+        </th>
+      {% endfor %}</tr></thead>
+      <tbody>{% for label,values in group.rows %}
+        <tr><th scope="row">{{ label }}</th>{% for value in values %}<td>{{ value or '—' }}</td>{% endfor %}</tr>
+      {% else %}<tr><td colspan="{{ group.columns|length + 1 }}">Inga observationer ännu.</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</details>
+{% endfor %}
