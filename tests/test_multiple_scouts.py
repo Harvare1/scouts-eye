@@ -232,6 +232,10 @@ def test_remove_additional_and_last_scout_keeps_approved_delivery(portal):
     assert f'href="{report}"' not in first.get("/scouts/me").text
     assert "Redan delad" in dashboard_section(club.get("/app"), "completed-assignments")
     assert club.get(report+"/pdf").status_code == 200
+    preview = club.get(report+"/pdf?preview=true")
+    assert preview.headers["content-disposition"].startswith("inline;")
+    assert preview.content.startswith(b"%PDF-")
+    assert first.get(report+"/pdf?preview=true").status_code == 403
     assert admin.get(report).status_code == 200
     assert post(admin, url+"/open-applications").status_code == 409
 

@@ -79,3 +79,5 @@ form{margin:0}.form-row{display:grid;grid-template-columns:1fr 1fr;gap:15px}.fie
 .unassign[open]{flex:1 1 100%;min-width:0}
 .unassign form{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:0 16px 16px}
 .unassign .btn{background:var(--danger);border-color:var(--danger);color:var(--bg)}
+.list-item .club-pdf-actions{margin:0;gap:8px;justify-content:flex-end}
+@media(max-width:820px){.list-item .club-pdf-actions{justify-content:flex-start}}

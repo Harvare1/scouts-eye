@@ -1,4 +1,5 @@
 {% extends 'base.html' %}{% block title %}{{a['title']}}{% endblock %}{% block content %}
+{% from 'club_pdf_actions.html' import report_actions %}
 <div class="eyebrow"><a href="/app">Uppdrag</a> / {{a['club_name']}}</div><h1 class="title">{{a['title']|upper}}</h1><p class="subtitle">{{a['fixture']}} · {{a['match_date'] or 'Datum ej angivet'}}</p>
 <div class="grid cols2">
   <div class="card"><h2 class="h3">Uppdragsinformation</h2><p><strong>Beställande klubb:</strong> {{a['club_name']}}</p>
@@ -49,6 +50,8 @@
 </section>
 {% endif %}
 {% if completed %}<p class="info"><strong>Slutfört.</strong> Godkänd rapport har delats med klubben.{% if user['role']=='admin' %} Öppna den godkända rapporten nedan om du behöver begära en komplettering.{% elif user['role']=='scout' %} Kontakta admin om rapporten behöver kompletteras.{% endif %}</p>{% elif full and user['role'] in ['scout','admin'] %}<div class="card" style="margin-top:20px"><h2 class="h3">Skapa rapport</h2><p class="muted">Rapporten sparas som utkast, kan kompletteras och exporteras till 8 eller 16 sidor i PDF. Skickade rapporter granskas av administratör innan klubben ser dem.</p><div class="buttons"><form method="post" action="/assignments/{{a['id']}}/reports"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="kind" value="player"><button class="btn">+ Spelarrapport (8 sidor)</button></form><form method="post" action="/assignments/{{a['id']}}/reports"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="kind" value="opposition"><button class="btn outline">+ Motståndarrapport (16 sidor)</button></form></div></div>{% endif %}
-<h2 class="h2">Rapporter kopplade till uppdraget</h2><div class="list">{% for r in reports %}<div class="list-item"><div><strong>{{'Spelarrapport' if r['kind']=='player' else 'Motståndarrapport'}} #{{r['id']}}</strong><div class="meta">{{r['scout_name']}}{% if manage and r.scout_id not in members|map(attribute='id') %} · Ej tilldelad{% endif %} · Status: {{ {'approved':'Godkänd', 'submitted':'Inskickad', 'changes_requested':'Komplettering begärd', 'draft':'Utkast'}.get(r['status'], 'Okänd status') }}</div></div><a class="btn small outline" href="/reports/{{r['id']}}">Öppna →</a></div>{% else %}<div class="card">Ingen rapport är synlig ännu.</div>{% endfor %}</div>
+<h2 class="h2">Rapporter kopplade till uppdraget</h2><div class="list">{% for r in reports %}<div class="list-item"><div><strong>{{'Spelarrapport' if r['kind']=='player' else 'Motståndarrapport'}} #{{r['id']}}</strong><div class="meta">{{r['scout_name']}}{% if manage and r.scout_id not in members|map(attribute='id') %} · Ej tilldelad{% endif %} · Status: {{ {'approved':'Godkänd', 'submitted':'Inskickad', 'changes_requested':'Komplettering begärd', 'draft':'Utkast'}.get(r['status'], 'Okänd status') }}</div></div>
+{% if user['role']=='club' %}{{ report_actions(r) }}{% else %}<a class="btn small outline" href="/reports/{{r['id']}}">Öppna →</a>{% endif %}
+</div>{% else %}<div class="card">Ingen rapport är synlig ännu.</div>{% endfor %}</div>
 {% if comparisons %}{% include 'report_comparison.html' %}{% endif %}
 {% endblock %}

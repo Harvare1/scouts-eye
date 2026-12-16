@@ -1,0 +1,16 @@
+{# The same actions are used on the dashboard, assignment and report pages. #}
+{% macro pdf_links(report, compact=false, attachment=false) %}
+  {% set url = '/reports/' ~ report.id ~ ('/attachment' if attachment else '/pdf') %}
+  {% set label = 'PDF-bilaga' if attachment else 'PDF' %}
+  <a class="btn{{ ' small' if compact }}{{ ' outline' if attachment }}" href="{{ url }}?preview=true"
+     target="_blank" rel="noopener noreferrer" aria-label="Visa {{ label }} för rapport #{{ report.id }} i ny flik">Visa {{ label }} ↗</a>
+  <a class="btn outline{{ ' small' if compact }}" href="{{ url }}" download
+     aria-label="Ladda ner {{ label }} för rapport #{{ report.id }}">Ladda ner {{ label }} ↓</a>
+{% endmacro %}
+
+{% macro report_actions(report) %}
+  <div class="buttons club-pdf-actions">
+    {{ pdf_links(report, compact=true) }}
+    <a class="btn outline small" href="/reports/{{ report.id }}">Rapportdetaljer →</a>
+  </div>
+{% endmacro %}

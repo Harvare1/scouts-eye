@@ -29,7 +29,10 @@ TESTA DET HÄR ARBETSFLÖDET
 6. Ladda vid behov upp en separat PDF som bilaga.
 7. Skicka rapporten för administratörens granskning.
 8. Som admin: godkänn rapporten eller begär komplettering.
-9. Som klubb: se och ladda ner endast godkända rapporter.
+9. Som klubb, välj Visa PDF under Mottagna rapporter för att läsa en godkänd
+   rapport i en ny flik eller Ladda ner PDF för att spara den. Rapportdetaljer
+   visar samma val för eventuella PDF-bilagor. Webbläsarens PDF-inställning
+   avgör om den kan visa filen direkt. Båda valen kräver samma behörighet.
 10. Som scout: gå till Scout Academy och testa lektionerna och kunskapsprovet.
 
 FLERA SCOUTER PÅ SAMMA KLUBBUPPDRAG

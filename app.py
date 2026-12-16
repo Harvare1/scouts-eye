@@ -11,7 +11,7 @@ from io import BytesIO
 from fastapi import FastAPI, Request, Form, UploadFile, File, HTTPException, BackgroundTasks
 from starlette.concurrency import run_in_threadpool
 import second_look as ai
-from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, FileResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
@@ -1042,23 +1042,26 @@ def report_detail(request:Request,rid:int):
     return page(request,'report.html',r=r,payload=json.loads(r['payload']),academy_exam=academy_exam,looks=looks)
 
 @app.get('/reports/{rid}/pdf')
-def report_pdf(request:Request,rid:int):
+def report_pdf(request:Request,rid:int,preview:bool=False):
     u=require_user(request);r=fetch_report(rid)
     if not r:raise HTTPException(404)
     if not can_view_report(u,r):raise HTTPException(403)
     data=json.loads(r['payload'])
     body=render_pdf(r['kind'],data)
     filename=f'andrablicken-{r["kind"]}-rapport-{rid}.pdf'
-    return StreamingResponse(BytesIO(body),media_type='application/pdf',headers={'Content-Disposition':f'attachment; filename="{filename}"','Cache-Control':'private, no-store'})
+    disposition='inline' if preview else 'attachment'
+    return Response(body,media_type='application/pdf',headers={
+        'Content-Disposition':f'{disposition}; filename="{filename}"','Cache-Control':'private, no-store'})
 
 @app.get('/reports/{rid}/attachment')
-def report_attachment(request:Request,rid:int):
+def report_attachment(request:Request,rid:int,preview:bool=False):
     u=require_user(request);r=fetch_report(rid)
     if not r or not r['uploaded_file']:raise HTTPException(404)
     if not can_view_report(u,r):raise HTTPException(403)
     path=UPLOADS/Path(r['uploaded_file']).name
     if not path.exists():raise HTTPException(404)
-    return FileResponse(path,media_type='application/pdf',filename=f'bilaga-rapport-{rid}.pdf',headers={'Cache-Control':'private, no-store'})
+    return FileResponse(path,media_type='application/pdf',filename=f'bilaga-rapport-{rid}.pdf',
+        content_disposition_type='inline' if preview else 'attachment',headers={'Cache-Control':'private, no-store'})
 
 @app.post('/reports/{rid}/attachment')
 async def upload_attachment(request:Request,rid:int,file:UploadFile=File(...),csrf:str=Form(...),return_to:str=Form('')):
