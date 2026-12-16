@@ -72,7 +72,7 @@ jobs:
             printf 'ANDRABLICKEN_ENV=production\n'
             printf 'ANDRABLICKEN_STORAGE=/app/data\n'
             printf 'ANDRABLICKEN_SESSION_SECRET=%s\n' "$session_secret"
-            printf 'ANDRABLICKEN_ALLOWED_HOSTS=andrablicken.knegare.eu,scouts-eye.knegare.eu,127.0.0.1,localhost,82.197.73.183\n'
+            printf 'ANDRABLICKEN_ALLOWED_HOSTS=andrablicken.com,andrablicken.knegare.eu,scouts-eye.knegare.eu,127.0.0.1,localhost,82.197.73.183\n'
             printf 'ANDRABLICKEN_ALLOW_REGISTRATION=0\n'
             printf 'ANDRABLICKEN_SEED_DEMO=0\n'
             printf 'ANDRABLICKEN_BOOTSTRAP_ADMIN_USERNAME=malte\n'
@@ -174,7 +174,7 @@ jobs:
       - name: Verify backend and upload Caddy route
         run: |
           sshpass -e ssh -o StrictHostKeyChecking=accept-new root@103.177.249.207 \
-            "curl --fail --silent --show-error http://82.197.73.183:8091/health"
+            "curl --fail --silent --show-error -H 'Host: andrablicken.com' http://82.197.73.183:8091/health"
           sshpass -e scp -o StrictHostKeyChecking=accept-new \
             deploy/Caddyfile.andrablicken \
             root@103.177.249.207:/tmp/andrablicken.caddy
