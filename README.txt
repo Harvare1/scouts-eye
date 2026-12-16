@@ -22,7 +22,7 @@ ANDRABLICKEN_DEMO_PASSWORD. Lägg aldrig det lösenordet i Git.
 
 TESTA DET HÄR ARBETSFLÖDET
 1. Logga in som klubb, skapa ett uppdrag och klistra in en BEHÖRIG videolänk.
-2. Tilldela en scout direkt, eller låt scouten ansöka om ett ledigt uppdrag.
+2. Som admin kan du välja en eller flera scouter direkt, även utan ansökan.
 3. Logga in som scout, öppna uppdraget och klicka på videolänken.
 4. Skapa spelarrapport eller motståndarrapport och fyll i relevanta avsnitt.
 5. Placera spelare på taktiktavlan, spara utkastet och hämta rapportens PDF.
@@ -31,6 +31,28 @@ TESTA DET HÄR ARBETSFLÖDET
 8. Som admin: godkänn rapporten eller begär komplettering.
 9. Som klubb: se och ladda ner endast godkända rapporter.
 10. Som scout: gå till Scout Academy och testa lektionerna och kunskapsprovet.
+
+FLERA SCOUTER PÅ SAMMA KLUBBUPPDRAG
+Välj Tilldela scouter direkt när du skapar ett uppdrag. Utan val kan scouter
+ansöka. På befintliga uppdrag kan admin alltid lägga till aktiva scouter
+under Tilldela scouter. Tidigare tilldelningar och rapporter finns kvar.
+En tilldelning ger åtkomst till instruktioner och matchlänk. Varje scout
+arbetar enskilt. Admin kan jämföra textfält i minst två rapporter av samma
+typ på uppdragssidan. Godkänn en rapport i taget för att dela den med klubben.
+Uppdraget blir klart för varje scout när en egen rapport godkänts och för
+klubben och admin när alla tilldelade har minst en godkänd rapport. En ny
+tilldelning kan därför återaktivera ett levererat uppdrag. Det finns ingen
+funktion för att ta bort en tilldelning. Kontrollera mottagarna före tilldelning.
+
+Databasen uppdateras vid start. Vid första driftsättningen med en befintlig
+databas kontrollerar arbetsflödet en lokal kopia av SQLite och bilagorna
+i /var/backups/andrablicken-multiscout/before-system på Appserver1.
+Den ersätter inte en extern backup. Vid lokal uppgradering, ta egen kopia.
+Den första scouten ligger kvar i assignments.scout_id. Tabellen additional_scouts
+lagrar övriga och vyn assignment_scouts visar samtliga. Inga äldre rader skrivs
+om. En äldre appversion ser bara första scouten. Academy förblir individuell.
+Kör python -m pytest -q efter installation av requirements-dev.txt och
+node --test tests/report-rules.test.mjs för att verifiera flödena.
 
 RAPPORTMALLAR
 Spelarrapport: 8 flersidiga A4-landskapsark, PDF.

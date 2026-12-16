@@ -1,0 +1,17 @@
+<fieldset class="scout-options">
+  <legend class="small">Aktiva scouter · {{ scouts|length }} valbara</legend>
+  <div class="scout-list">
+  {% for scout in scouts %}
+    <div class="scout-option">
+      <label>
+        <input type="checkbox" name="scout_id" value="{{ scout.id }}">
+        <span><strong>{{ scout.name }}</strong>{% if scout.applied %} <span class="tag sent">Har sökt</span>{% endif %}
+        <small class="muted">{{ scout.email }}</small></span>
+      </label>
+      <a class="small" href="/scouts/{{ scout.id }}" target="_blank" rel="noopener" aria-label="Visa profil för {{ scout.name }} i ny flik">Profil ↗</a>
+    </div>
+  {% else %}
+    <p class="muted">Det finns inga fler aktiva scouter att tilldela.</p>
+  {% endfor %}
+  </div>
+</fieldset>

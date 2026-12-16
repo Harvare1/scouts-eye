@@ -3,6 +3,7 @@ from contextlib import closing
 from pathlib import Path
 import os
 import shutil
+import sys
 import sqlite3
 import tempfile
 
@@ -49,10 +50,23 @@ def snapshot(data: Path, destination: Path) -> None:
         stage.rename(current)
 
 
+def before_multiscout(data: Path, destination: Path) -> None:
+    db = (data / "portal.sqlite3").as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(db, uri=True)) as live:
+        if live.execute("PRAGMA table_info(additional_scouts)").fetchone():
+            return
+    snapshot(data, destination)
+    print("Pre-migration recovery copy verified")
+
+
 if __name__ == "__main__":
     os.umask(0o077)
     try:
-        snapshot(Path("/opt/andrablicken/data"), Path("/var/backups/andrablicken-maintenance"))
+        data = Path("/opt/andrablicken/data")
+        if sys.argv[1:] == ["--before-multiscout"]:
+            before_multiscout(data, Path("/var/backups/andrablicken-multiscout"))
+        else:
+            snapshot(data, Path("/var/backups/andrablicken-maintenance"))
+            print("Local recovery copy checked")
     except Exception:
         raise SystemExit("Local recovery copy failed. Check storage and file references on host.") from None
-    print("Local recovery copy checked")
