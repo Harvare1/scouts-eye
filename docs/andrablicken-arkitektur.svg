@@ -38,7 +38,7 @@
 <path fill="#eaf2dc" stroke="#42634d" d="M455,-600C455,-600 262,-600 262,-600 256,-600 250,-594 250,-588 250,-588 250,-548 250,-548 250,-542 256,-536 262,-536 262,-536 455,-536 455,-536 461,-536 467,-542 467,-548 467,-548 467,-588 467,-588 467,-594 461,-600 455,-600"/>
 <text text-anchor="middle" x="358.5" y="-583.2" font-family="Arial" font-size="11.00" fill="#142019">DNS HOS STRATO</text>
 <text text-anchor="middle" x="358.5" y="-571.2" font-family="Arial" font-size="11.00" fill="#142019">andrablicken.com</text>
-<text text-anchor="middle" x="358.5" y="-559.2" font-family="Arial" font-size="11.00" fill="#142019">www och tidigare adress → 308</text>
+<text text-anchor="middle" x="358.5" y="-559.2" font-family="Arial" font-size="11.00" fill="#142019">www → andrablicken.com (308)</text>
 <text text-anchor="middle" x="358.5" y="-547.2" font-family="Arial" font-size="11.00" fill="#142019">A → 103.177.249.207</text>
 </g>
 <!-- users&#45;&gt;dns -->
