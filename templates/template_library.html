@@ -1,4 +1,5 @@
 {% extends 'base.html' %}{% block title %}Mallbibliotek{% endblock %}{% block content %}
+{% from 'report_pdf_actions.html' import pdf_links %}
 <div class="eyebrow">Andrablicken / Mallbibliotek</div>
 <h1 class="title">VÄLJ RAPPORTMALL.</h1>
 <p class="subtitle">Ladda ner en tom mall för extern ifyllnad eller arbeta direkt i portalens digitala rapport. En färdig PDF kopplas till rätt uppdrag och blir synlig för klubben först efter administratörens godkännande.</p>
@@ -26,7 +27,8 @@
     <form class="upload-row" method="post" action="/reports/{{report['id']}}/attachment" enctype="multipart/form-data">
       <input type="hidden" name="csrf" value="{{csrf}}">
       <input type="hidden" name="return_to" value="mallbibliotek">
-      <div><strong>{{report['assignment_title']}}</strong><span>{{report['fixture']}} · {{report['club_name']}}</span>{% if report['uploaded_file'] %}<small>En PDF finns redan och ersätts vid ny uppladdning.</small>{% endif %}</div>
+      <div><strong>{{report['assignment_title']}}</strong><span>{{report['fixture']}} · {{report['club_name']}}</span>{% if report['uploaded_file'] %}<small>En PDF finns redan och ersätts vid ny uppladdning.</small>
+        <div class="buttons">{{ pdf_links(report, compact=true, attachment=true) }}</div>{% endif %}</div>
       <label class="file-button"><span>Välj PDF</span><input type="file" name="file" accept="application/pdf,.pdf" required></label>
       <button class="btn small outline" type="submit">Ladda upp</button>
     </form>

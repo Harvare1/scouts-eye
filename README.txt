@@ -33,6 +33,10 @@ TESTA DET HÄR ARBETSFLÖDET
    rapport i en ny flik eller Ladda ner PDF för att spara den. Rapportdetaljer
    visar samma val för eventuella PDF-bilagor. Webbläsarens PDF-inställning
    avgör om den kan visa filen direkt. Båda valen kräver samma behörighet.
+   Admin och tilldelade scouter har samma PDF-val för rapporter de får se.
+   I rapportredigeraren visar PDF:en den senast sparade versionen. Spara
+   utkastet först om du vill få med nya ändringar. Även en uppladdad bilaga
+   kan öppnas direkt i redigeraren och mallbiblioteket.
 10. Som scout: gå till Scout Academy och testa lektionerna och kunskapsprovet.
 
 FLERA SCOUTER PÅ SAMMA KLUBBUPPDRAG

@@ -1,4 +1,4 @@
-{# The same actions are used on the dashboard, assignment and report pages. #}
+{# Use the same preview and download actions for every authorized viewer. #}
 {% macro pdf_links(report, compact=false, attachment=false) %}
   {% set url = '/reports/' ~ report.id ~ ('/attachment' if attachment else '/pdf') %}
   {% set label = 'PDF-bilaga' if attachment else 'PDF' %}
@@ -9,7 +9,7 @@
 {% endmacro %}
 
 {% macro report_actions(report) %}
-  <div class="buttons club-pdf-actions">
+  <div class="buttons report-pdf-actions">
     {{ pdf_links(report, compact=true) }}
     <a class="btn outline small" href="/reports/{{ report.id }}">Rapportdetaljer →</a>
   </div>
