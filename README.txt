@@ -41,11 +41,20 @@ arbetar enskilt. Admin kan jämföra textfält i minst två rapporter av samma
 typ på uppdragssidan. Godkänn en rapport i taget för att dela den med klubben.
 Uppdraget blir klart för varje scout när en egen rapport godkänts och för
 klubben och admin när alla tilldelade har minst en godkänd rapport. En ny
-tilldelning kan därför återaktivera ett levererat uppdrag. Det finns ingen
-funktion för att ta bort en tilldelning. Kontrollera mottagarna före tilldelning.
+tilldelning kan därför återaktivera ett levererat uppdrag. Som admin kan du välja Ta bort
+från uppdraget och bekräfta vid scoutens namn. Scoutens eventuella ansökan
+till det uppdraget tas bort. Övriga tilldelningar och ansökningar är oförändrade.
+Scouten förlorar portalåtkomst till uppdraget och dess rapporter. Godkända
+meriter finns kvar i profilen. Admin behåller alla rapporter och klubben behåller
+godkända leveranser. Vid ny tilldelning återfår scouten sina egna rapporter.
+Redan hämtade filer eller extern åtkomst hos en videoleverantör påverkas inte.
+När sista scouten tas bort hålls uppdraget privat. Admin kan öppna det för
+ansökningar om ingen godkänd rapport finns eller direkt tilldela en ny scout.
+Vid start läggs kolumnen assignments.applications_paused till med standardvärde
+0. Äldre versioner ignorerar flaggan och bör inte användas efter borttagningar.
 
-Databasen uppdateras vid start. Vid första driftsättningen med en befintlig
-databas kontrollerar arbetsflödet en lokal kopia av SQLite och bilagorna
+Databasen uppdateras vid start. Före ändringar av tilldelningstabellerna
+kontrollerar arbetsflödet en lokal kopia av befintlig SQLite-databas och bilagor
 i /var/backups/andrablicken-multiscout/before-system på Appserver1.
 Den ersätter inte en extern backup. Vid lokal uppgradering, ta egen kopia.
 Den första scouten ligger kvar i assignments.scout_id. Tabellen additional_scouts
