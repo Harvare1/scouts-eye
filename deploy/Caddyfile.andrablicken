@@ -1,8 +1,8 @@
-www.andrablicken.com {
+www.andrablicken.com, scouts-eye.knegare.eu, andrablicken.knegare.eu {
 	redir https://andrablicken.com{uri} 308
 }
 
-andrablicken.com, andrablicken.knegare.eu, scouts-eye.knegare.eu {
+andrablicken.com {
 	encode zstd gzip
 
 	header {
