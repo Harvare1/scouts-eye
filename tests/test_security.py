@@ -2,9 +2,12 @@ import importlib
 import re
 import sqlite3
 import sys
+from io import BytesIO
+from xml.etree import ElementTree
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 
 def load_application(monkeypatch, tmp_path, *, production=False):
@@ -39,6 +42,29 @@ def login(client, username, password):
     )
     assert response.status_code == 303
     return response
+
+
+def test_favicon_on_landing_login_and_portal(monkeypatch, tmp_path):
+    module = load_application(monkeypatch, tmp_path, production=True)
+    with TestClient(module.app, base_url="https://testserver") as client:
+        svg = client.get("/static/favicon.svg")
+        assert svg.status_code == 200 and svg.headers["content-type"].startswith("image/svg+xml")
+        assert ElementTree.fromstring(svg.content).get("viewBox") == "0 0 32 32"
+        ico = client.get("/favicon.ico")
+        assert ico.status_code == 200 and ico.headers["content-type"] == "image/x-icon"
+        with Image.open(BytesIO(ico.content)) as icon:
+            assert icon.format == "ICO"
+            for size in (16, 32, 48, 64, 96):
+                assert icon.ico.getimage((size, size)).size == (size, size)
+
+        pages = [client.get("/"), client.get("/login")]
+        login(client, "admin", "a-secure-bootstrap-password")
+        pages.append(client.get("/app"))
+        for page in pages:
+            assert page.status_code == 200
+            head = page.text.split("</head>")[0]
+            assert 'rel="icon" href="/static/favicon.svg"' in head
+            assert 'rel="icon" href="/favicon.ico"' in head
 
 
 def test_production_bootstraps_only_admin_and_disables_registration(monkeypatch, tmp_path):

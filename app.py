@@ -394,6 +394,10 @@ def safe_video_url(value):
 @app.get('/',response_class=HTMLResponse)
 def landing():return FileResponse(ROOT/'static'/'index.html')
 
+@app.api_route('/favicon.ico',methods=['GET','HEAD'],include_in_schema=False)
+def favicon():
+    return FileResponse(ROOT/'static'/'favicon.ico',media_type='image/x-icon')
+
 @app.get('/login',response_class=HTMLResponse)
 def login_page(request:Request):return page(request,'login.html')
 
