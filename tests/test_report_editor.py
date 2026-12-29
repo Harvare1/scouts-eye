@@ -179,7 +179,7 @@ def test_report_check_and_incomplete_submission_keep_draft(monkeypatch, tmp_path
         assert len(re.findall(r'<details class="tactic-shell tactics-editor" data-chapter="chapter_\d+">',
                               editor.text)) == (7 if kind == "player" else 15)
         if kind == "opposition":
-            assert 'data-fields="strengths weaknesses game_context"' in editor.text
+            assert 'data-fields="strengths weaknesses"' in editor.text
         board = {"chapter_02": {"markers": [{"x": 0.4, "y": 0.3, "team": "b"}]}}
         data = {"action": "submit", "csrf": csrf_from(editor), "recommendation": " ",
                 "game_context": "23:40 – lång boll", "tactics": json.dumps(board)}

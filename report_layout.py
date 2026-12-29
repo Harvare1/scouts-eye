@@ -1,4 +1,4 @@
-"""Measure and paginate the seven player chapters before stamping page totals."""
+"""Measure and paginate scouting report chapters before stamping page totals."""
 from dataclasses import dataclass, replace
 from itertools import zip_longest
 import re
@@ -30,6 +30,39 @@ EN_FIELDS = {
     "potential": "Potential and projected role", "club_fit": "Fit for the recruiting team",
     "recommendation": "Recommendation and next steps",
     "confidence": "Confidence and limitations of the assessment",
+}
+
+EN_OPPOSITION_TITLES = (
+    "Match Information", "Match Context & Line-ups", "Starting XI & Substitutions",
+    "Formation & Recent Form", "Formations by Phase of Play",
+    "Player Analysis – Starting XI", "Player Analysis – Bench & Alternatives",
+    "Attacking Set Pieces", "Defending Set Pieces", "Defensive Organisation",
+    "Attacking Organisation", "Transitions", "Strengths & Vulnerabilities",
+    "Match Plan & Checklist", "Conclusions",
+)
+EN_OPPOSITION_GROUPS = ("Teams and match details", "Scout and video source")
+EN_OPPOSITION_FIELDS = {
+    **{key: EN_FIELDS[key] for key in ("scout_name", "competition", "match_date", "result", "venue", "source")},
+    "team": "Team analysed", "opponent": "Opposing team",
+    "game_context": "Match overview with timestamps",
+    "observations": "Key events with timestamps",
+    "starting_eleven": "Starting XI, substitutions and roles",
+    "before_substitution": "Before the first significant substitution",
+    "after_substitution": "After the first significant substitution",
+    "starting_shape": "Starting formation", "shape": "Base shape and formation changes",
+    "recent_form": "Last three results", "build_up_shape": "Build-up shape",
+    "established_shape": "Shape in established possession",
+    "key_players": "Key players, shirt numbers, roles and tendencies",
+    "bench": "Substitutes and alternative line-ups",
+    "set_attacking": "Attacking corners and free kicks", "corners": "Corner routines and runs",
+    "set_defending": "Marking, zones and second balls", "free_kicks": "Free kicks and throw-ins",
+    "defend_shape": "Pressing height, lines and spacing",
+    "out_possession": "Principles out of possession", "high_press": "Pressing triggers",
+    "low_block": "Low and mid-blocks", "attack_shape": "Build-up, progression and overloads",
+    "in_possession": "Patterns and preferred areas", "transitions_attack": "Attacking transitions",
+    "transitions_defense": "Defensive transitions", "strengths": "Key strengths",
+    "weaknesses": "Vulnerabilities to exploit", "recommendation": "Recommendations and priorities",
+    "summary": "Three key findings", "limitations": "Limitations and further observations needed",
 }
 
 MARGIN = 36
@@ -118,7 +151,7 @@ def lineups(value, team, opponent):
     return None
 
 
-def blocks(groups, data, labels, english, width, font, size, blank):
+def blocks(groups, data, labels, group_titles, width, font, size, blank):
     def value_of(key):
         value = data.get(key)
         return str(value) if value is not None else ""
@@ -132,10 +165,10 @@ def blocks(groups, data, labels, english, width, font, size, blank):
                     lines = list(wrap(value, font, size, width-194)) or [""]
                     rows.extend([(labels[key], lines[0]), *(("", line) for line in lines[1:])])
             if rows:
-                yield Block(EN_GROUPS[index] if english else heading, rows, "profile")
+                yield Block(group_titles[index] if group_titles else heading, rows, "profile")
             continue
         key = keys[0]
-        title = labels[key] if english else heading
+        title = labels[key] if group_titles else heading
         value = value_of(key)
         if not value.strip() and not blank:
             continue
@@ -187,23 +220,28 @@ def paginate(chapter, height, continued):
         yield replace(chapter, blocks=current)
 
 
-def plan(spec, data, fields, board_for, font, width, height, english, blank=False):
+def plan(kind, spec, data, fields, board_for, font, width, height, english, blank=False):
     pages = []
-    labels = EN_FIELDS if english else dict(fields)
+    if kind == "opposition":
+        titles, group_titles, labels = EN_OPPOSITION_TITLES, EN_OPPOSITION_GROUPS, EN_OPPOSITION_FIELDS
+    else:
+        titles, group_titles, labels = EN_TITLES, EN_GROUPS, EN_FIELDS
+    if not english:
+        group_titles, labels = None, dict(fields)
     suffix = " (continued)" if english else " (forts.)"
     for number, (title, groups) in enumerate(spec["pages"]):
         markers, arrows = board_for(data, f"chapter_{number+1:02d}", title)
         board = (markers, arrows) if markers or arrows else None
         column = width-BOARD_WIDTH-GUTTER if board else width
-        title = EN_TITLES[number] if english else title
+        title = titles[number] if english else title
         for size, leading in ((12,18), (11,16), (10,14), (9,12.5)):
-            content = list(blocks(groups, data, labels, english, column, font, size, blank))
+            content = list(blocks(groups, data, labels, group_titles, column, font, size, blank))
             chapter = Chapter(title, content, size, leading, board, column)
             if chapter.height <= height or (size == 10 and not board):
                 break
         if board and chapter.height > height:
             # Give long continuations the full page width, drawing the board only once.
-            content = list(blocks(groups, data, labels, english, width, font, 10, blank))
+            content = list(blocks(groups, data, labels, group_titles, width, font, 10, blank))
             chapter = Chapter(title, content, 10, 14, board, width, stacked=True)
         for part, fragment in enumerate(paginate(chapter, height, suffix)):
             if part:

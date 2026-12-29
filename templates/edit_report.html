@@ -3,7 +3,7 @@
 {% from 'report_pdf_actions.html' import pdf_links %}
 <div class="eyebrow"><a href="/assignments/{{r['assignment_id']}}">Till uppdraget</a> / Redigera rapport</div>
 <h1 class="title report-title">{{'SPELARRAPPORT' if r['kind']=='player' else 'MOTSTÅNDARRAPPORT'}}.</h1>
-<p class="subtitle">Rapport #{{r['id']}} · {{r['assignment_title']}}. {% if r.kind=='player' %}PDF:ens sidantal anpassas efter innehållet.{% else %}Grundmall med 16 sidor.{% endif %}</p>
+<p class="subtitle">Rapport #{{r['id']}} · {{r['assignment_title']}}. PDF:ens sidantal anpassas efter innehållet.</p>
 {% if academy_exam %}<aside class="attention-panel academy-exam-checklist" aria-labelledby="exam-checklist-title"><span class="eyebrow">Academy-examination</span><h2 class="h2" id="exam-checklist-title">Krav före inlämning</h2><ul><li>Minst fem olika observationer med exakt minut.</li><li>Minst två styrkor på separata rader.</li><li>Minst två begränsningar eller utvecklingsområden på separata rader.</li><li>En konkret rekommendation.</li><li>Osäkerhet och begränsat observationsunderlag.</li></ul><p class="small">Rapporten sparas som utkast om något krav saknas.</p></aside>{% endif %}
 {% if r['review_note'] %}<div class="error">Kommentar från granskare: {{r['review_note']}}</div>{% endif %}
 <div class="evidence-alert"><strong>Minuten är avgörande.</strong> Beskriv en avgränsad matchsituation per punkt och ange exakt minut eller tidsstämpel, exempelvis ”23:40 – vänsterbacken kliver in centralt”. Undvik breda omdömen utan ett konkret matchbelägg.</div>
@@ -30,17 +30,15 @@
 <form id="report-form" method="post" action="/reports/{{r['id']}}/save" data-exam="{{'yes' if academy_exam else 'no'}}">
   <input type="hidden" name="csrf" value="{{csrf}}">
   <input type="hidden" name="tactics" id="tactics-field" value="{{payload.get('tactics','{}')}}">
-  {% if r.kind=='player' %}
-    {{ language_select(payload.get('pdf_language','sv')) }}
-    <p class="small muted">Spara utkastet för att ändra PDF-språk. Dina egna observationer översätts inte.</p>
-  {% endif %}
+  {{ language_select(payload.get('pdf_language','sv'), r.kind) }}
+  <p class="small muted">Spara utkastet för att ändra PDF-språk. Dina egna observationer översätts inte.</p>
   {% for chapter in chapters %}
   <details class="report-section" data-fields="{{chapter.field_keys|join(' ')}}" {% if loop.first %}open{% endif %}>
     <summary>{{'%02d'|format(loop.index)}} — {{chapter.title}}</summary>
     <div class="inner">
       {% for question in chapter.questions %}
       <section class="report-question">
-        <h3>{{question.heading}}</h3>
+        {% if question.fields|length != 1 %}<h3>{{question.heading}}</h3>{% endif %}
         {% if question.fields %}<div class="form-row">
           {% for key,label in question.fields %}
           <label class="field {% if question.fields|length==1 %}wide{% endif %}"{% if key in time_evidence_fields %} data-evidence{% endif %}><span>{{question.heading if question.fields|length==1 else label}}</span>
