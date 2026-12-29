@@ -71,10 +71,29 @@ Kör python -m pytest -q efter installation av requirements-dev.txt och
 node --test tests/report-rules.test.mjs för att verifiera flödena.
 
 RAPPORTMALLAR
-Spelarrapport: 8 flersidiga A4-landskapsark, PDF.
+Spelarrapportens tomma mall har 8 liggande A4-sidor. I en ifylld rapport
+anpassas sidantalet efter innehållet. Korta kapitel kan dela sida och långa
+avsnitt fortsätter direkt på nästa sida. För två lagkolumner, skriv respektive
+lagnamn på en egen rad före lagets spelare. Använd samma namn som i profilen.
+Om det är oklart var det andra laget börjar behålls texten i en kolumn.
+
+Välj svenska eller engelska vid skapandet eller i redigeraren och spara utkastet.
+Rapportdetaljer kan också visa och ladda ner en tillfällig språkversion, även
+för en låst rapport. Endast PDF-mallens texter byter språk. Egna anteckningar
+och separata uppladdade bilagor är oförändrade. Språket lagras i rapportens
+befintliga JSON som pdf_language (sv/en). Äldre rapporter tolkas som svenska.
+Ingen migrering, ny konfiguration eller översättningstjänst krävs.
+
+Spelarrapporter bäddar in DejaVu Sans och Bold från fonts/ (LICENSE_DEJAVU,
+oförändrade filer ur Matplotlib 3.10.8). Mappen kopieras av Dockerfile.
+Installera requirements-dev.txt och kör python -m pytest -q samt
+node --test tests/report-rules.test.mjs. Kontrollera längre texter genom
+att rendera varje PDF-sida med pdftoppm -png. Använd inte riktiga spelardata
+som incheckade testfiler. Tecken som saknas i DejaVu Sans kan kräva fler typsnitt.
+
 Motståndarrapport: 16 flersidiga A4-landskapsark, PDF.
 Blankmallarna finns i static/ och kan laddas ner utan registrering.
-Rapporter med mycket text kan få extra bilagesidor så att inget innehåll försvinner.
+Motståndarrapporter med mycket text kan få extra bilagesidor så att inget innehåll försvinner.
 
 VIDEO
 Portalen visar en länk till matchen hos dess ursprungliga leverantör.

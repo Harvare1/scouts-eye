@@ -1,10 +1,10 @@
 {# Use the same preview and download actions for every authorized viewer. #}
-{% macro pdf_links(report, compact=false, attachment=false) %}
+{% macro pdf_links(report, compact=false, attachment=false, language=none) %}
   {% set url = '/reports/' ~ report.id ~ ('/attachment' if attachment else '/pdf') %}
   {% set label = 'PDF-bilaga' if attachment else 'PDF' %}
-  <a class="btn{{ ' small' if compact }}{{ ' outline' if attachment }}" href="{{ url }}?preview=true"
+  <a class="btn{{ ' small' if compact }}{{ ' outline' if attachment }}" href="{{ url }}?preview=true{% if language %}&amp;language={{ language }}{% endif %}"
      target="_blank" rel="noopener noreferrer" aria-label="Visa {{ label }} för rapport #{{ report.id }} i ny flik">Visa {{ label }} ↗</a>
-  <a class="btn outline{{ ' small' if compact }}" href="{{ url }}" download
+  <a class="btn outline{{ ' small' if compact }}" href="{{ url }}{% if language %}?language={{ language }}{% endif %}" download
      aria-label="Ladda ner {{ label }} för rapport #{{ report.id }}">Ladda ner {{ label }} ↓</a>
 {% endmacro %}
 

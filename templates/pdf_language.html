@@ -1,0 +1,8 @@
+{% macro language_select(language='sv') %}
+<label class="pdf-language">Språk i spelarrapportens PDF
+  <select name="pdf_language">
+    <option value="sv" {% if language=='sv' %}selected{% endif %}>Svenska</option>
+    <option value="en" {% if language=='en' %}selected{% endif %}>Engelska</option>
+  </select>
+</label>
+{% endmacro %}

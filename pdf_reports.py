@@ -1,4 +1,4 @@
-"""Original, multi-page Swedish scouting report templates for Andrablicken.
+"""Original, multi-page scouting reports for Andrablicken.
 Not a reproduction of PFSA's graphics, text, or page layouts.
 """
 from io import BytesIO
@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import json
 import math
+import player_layout as layout
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import landscape, A4
 from reportlab.lib.colors import HexColor
@@ -26,6 +27,10 @@ if Path(FONT_REG).exists():
     REG, BOLD = 'ABReg', 'ABBold'
 else:
     REG, BOLD = 'Helvetica', 'Helvetica-Bold'
+
+# Embed the same Unicode fonts in player reports on Windows and in Docker.
+for face,filename in (('PlayerText','DejaVuSans.ttf'),('PlayerBold','DejaVuSans-Bold.ttf')):
+    pdfmetrics.registerFont(TTFont(face, str(Path(__file__).parent/'fonts'/filename)))
 
 DARK = HexColor('#101713'); DEEP=HexColor('#19271C'); LIME=HexColor('#d7f179')
 WHITE=HexColor('#F7F8F3'); INK=HexColor('#152118'); GREY=HexColor('#667569')
@@ -66,7 +71,7 @@ OPP_FIELDS = [
 REPORT_SPECS = {
  'player': {'title':'SPELARRAPPORT','subtitle':'Individuell observation och spelarbedömning','pages':[
  ('MATCH & SPELARPROFIL',[('Spelare och lag','player_name','team','opponent'),('Matchinformation','match_date','competition','result','venue'),('Uppdrag och källa','scout_name','position','minutes','source')]),
- ('MATCHKONTEXT OCH LAGUPPSTÄLLNING',[('Matchbild och observation','game_context'),('Laguppställning, byten och matchhändelser','starting_eleven'),('Underlagets begränsningar','confidence')]),
+ ('MATCHKONTEXT OCH LAGUPPSTÄLLNING',[('Matchbild och observation','game_context'),('Laguppställning, byten och matchhändelser','starting_eleven')]),
  ('FORMATION OCH POSITION',[('Formation och spelarens position','shape'),('Roll och uppgifter med boll','in_possession'),('Roll och uppgifter utan boll','out_possession')]),
  ('TEKNISKA EGENSKAPER',[('Första touch, passningar, mottagning, avslut','technical'),('Matchhändelser som stöder bedömningen','events')]),
  ('TAKTISKA EGENSKAPER',[('Positionering, speluppfattning, beslut och tajming','tactical'),('Särskilda styrkor som observerats','strengths')]),
@@ -95,7 +100,7 @@ REPORT_SPECS = {
 def _safe(v):
     return str(v or '').replace('\r',' ').strip()
 
-def _brand(c, title, page_no, total):
+def _brand(c, title, page_no, total, footer='INTERN SCOUTINGRAPPORT'):
     c.setFillColor(WHITE); c.rect(0,0,PAGE_W,PAGE_H,fill=1,stroke=0)
     c.setFillColor(DARK); c.rect(0,PAGE_H-68,PAGE_W,68,fill=1,stroke=0)
     c.setStrokeColor(LIME); c.setLineWidth(1.4);c.line(35,PAGE_H-68,PAGE_W-35,PAGE_H-68)
@@ -105,10 +110,10 @@ def _brand(c, title, page_no, total):
     c.setFont(REG,6.5);c.setFillColor(HexColor('#B3C0B1'));c.drawString(84,PAGE_H-47,'SCOUTING NETWORK')
     c.setFont(BOLD,11);c.setFillColor(WHITE);c.drawRightString(PAGE_W-36,PAGE_H-39,title)
     c.setStrokeColor(LINE);c.line(35,35,PAGE_W-35,35)
-    c.setFont(REG,7.7);c.setFillColor(GREY);c.drawString(35,23,'ANDRABLICKEN  /  INTERN SCOUTINGRAPPORT')
+    c.setFont(REG,7.7);c.setFillColor(GREY);c.drawString(35,23,'ANDRABLICKEN  /  '+footer)
     c.drawRightString(PAGE_W-36,23,f'{page_no:02d} / {total:02d}')
 
-def _cover(c, spec, report_kind, data):
+def _cover(c, spec, report_kind, data, total=None):
     c.setFillColor(DARK);c.rect(0,0,PAGE_W,PAGE_H,fill=1,stroke=0)
     # Faint pitch marking, drawn with shapes not third-party graphics.
     pitch_h=405
@@ -130,6 +135,17 @@ def _cover(c, spec, report_kind, data):
     c.setFont(BOLD,41);c.setFillColor(WHITE)
     c.drawString(48,PAGE_H-243,spec['title'])
     c.setFont(REG,13);c.drawString(48,PAGE_H-271,spec['subtitle'])
+    if report_kind=='player':
+        english=spec['english']
+        name=_safe(data.get('player_name'))
+        lines=list(layout.wrap(name,'PlayerBold',19,425))
+        if len(lines)<=3:
+            c.setFillColor(LIME);c.setFont('PlayerBold',19)
+            for i,line in enumerate(lines):c.drawString(48,215-i*24,line)
+        c.setFillColor(HexColor('#B3C0B1'));c.setFont(REG,10)
+        c.drawString(48,51,'Confidential scouting material' if english else 'Konfidentiellt scoutingmaterial')
+        c.drawRightString(PAGE_W-48,51,f'01 / {total:02d}')
+        return
     c.setFillColor(LIME);c.setFont(BOLD,11)
     c.drawString(48,108,'SVENSK MALL  /  VERSION 1.0')
     c.setFont(REG,10);c.setFillColor(HexColor('#B3C0B1'))
@@ -219,7 +235,7 @@ def _marker_number(marker,team_counts):
     else:team_counts[team]=max(team_counts[team],number)
     return number
 
-def _pitch(c,x,y,w,h,markers=None,arrows=None):
+def _pitch(c,x,y,w,h,markers=None,arrows=None,caption='TACTICAL BOARD  /  MARKERA POSITIONER OCH RÖRELSER',marker_radius=8):
     """Original football diagram, ready for pen annotation or digital player markers."""
     frame_x,frame_y,frame_w,frame_h,px,py,pw,ph=_pitch_geometry(x,y,w,h)
     c.setFillColor(HexColor('#E5EDE4'))
@@ -236,7 +252,7 @@ def _pitch(c,x,y,w,h,markers=None,arrows=None):
     c.rect(px,py+ph*.38,pw*.07,ph*.24,fill=0,stroke=1)
     c.rect(px+pw*.93,py+ph*.38,pw*.07,ph*.24,fill=0,stroke=1)
     c.setFillColor(GREY);c.setFont(REG,7)
-    c.drawString(px,frame_y+8,'TACTICAL BOARD  /  MARKERA POSITIONER OCH RÖRELSER')
+    c.drawString(px,frame_y+8,caption)
     for arrow in (arrows or [])[:40]:
         try:
             x1=max(0,min(1,float(arrow.get('x1',0.5))));y1=max(0,min(1,float(arrow.get('y1',0.5))))
@@ -260,7 +276,7 @@ def _pitch(c,x,y,w,h,markers=None,arrows=None):
             cx=px+mx*pw;cy=py+(1-my)*ph
             c.setFillColor(LIME if team=='a' else DARK)
             c.setStrokeColor(DARK if team=='a' else LIME)
-            c.circle(cx,cy,8,fill=1,stroke=1)
+            c.circle(cx,cy,marker_radius,fill=1,stroke=1)
             c.setFillColor(DARK if team=='a' else WHITE)
             number=_marker_number(marker,team_counts)
             c.setFont(BOLD,6.6);c.drawCentredString(cx,cy-2.6,str(number))
@@ -340,13 +356,104 @@ def _append_fulltext(c,spec,items,total):
         y-=15
     if y is not None:c.showPage()
 
-def render_pdf(kind='player',data=None):
+def _player_block(c,block,x,top,width,size,leading,extra):
+    size=block.text_size or size
+    height=layout.BLOCK_OVERHEAD-10+len(block.rows)*leading+extra
+    c.setFillColor(PALE)
+    c.roundRect(x,top-height,width,height,5,fill=1,stroke=0)
+    c.setFillColor(DEEP)
+    c.roundRect(x,top-25,width,25,5,fill=1,stroke=0)
+    c.rect(x,top-25,width,12,fill=1,stroke=0)
+    c.setFillColor(LIME);c.rect(x+13,top-14,15,3,fill=1,stroke=0)
+    c.setFillColor(WHITE)
+    title_size=min(10.5,(width-48)/pdfmetrics.stringWidth(block.title,'PlayerBold',1))
+    c.setFont('PlayerBold',title_size);c.drawString(x+36,top-16,block.title)
+    c.setStrokeColor(LINE);c.setLineWidth(.7)
+    if block.style=='teams':
+        c.line(x+width/2,top-30,x+width/2,top-height+5)
+    step=leading+extra/len(block.rows)
+    for i,(left,right) in enumerate(block.rows):
+        y=top-30-(i+.5)*step-size*.32
+        if block.style=='profile':
+            c.setFillColor(GREY)
+            c.setFont('PlayerBold',min(9,154/max(1,pdfmetrics.stringWidth(left,'PlayerBold',1))))
+            c.drawString(x+13,y,left)
+            start=x+180
+            if left and i:c.line(x+13,y+step*.8,x+width-13,y+step*.8)
+            text=right
+        else:
+            start=x+13
+            text=left
+        c.setFillColor(INK);c.setFont('PlayerText',size)
+        if i==block.team_row:
+            longest=max(pdfmetrics.stringWidth(s,'PlayerBold',1) for s in (left,right))
+            c.setFont('PlayerBold',min(size,(width/2-24)/max(1,longest)))
+        if text:c.drawString(start,y,text)
+        if block.style=='teams' and right:c.drawString(x+width/2+11,y,right)
+        if not text and not right:
+            if block.style=='profile':
+                c.line(start,y-3,x+width-13,y-3)
+            else:
+                baseline=top-46
+                while baseline>top-height+7:
+                    c.line(start,baseline,x+width-13,baseline)
+                    baseline-=20
+    return top-height-10
+
+
+def _player_pdf(c,data,blank,english):
+    spec=dict(REPORT_SPECS['player'],english=english)
+    if english:
+        spec.update(title='Player Report',subtitle='Individual observation and player assessment')
+    footer='INTERNAL SCOUTING REPORT' if english else 'INTERN SCOUTINGRAPPORT'
+    caption='Tactical board  /  Positions and movements' if english else 'Taktiktavla  /  Positioner och rörelser'
+    top=PAGE_H-71
+    height=top-44
+    width=PAGE_W-2*layout.MARGIN
+    pages=layout.plan(spec,data,PLAYER_FIELDS,_chapter_tactics,'PlayerText',width,height,english,blank)
+    total=1+len(pages)
+    c.setTitle('Andrablicken - '+('Player Report' if english else 'Spelarrapport'))
+    _cover(c,spec,'player',data,total)
+    c.showPage()
+    for number,chapters in enumerate(pages,2):
+        _brand(c,spec['title'],number,total,footer)
+        y=top
+        spare=height-sum(ch.height for ch in chapters)
+        count=sum(len(ch.blocks) for ch in chapters)
+        for ch in chapters:
+            c.setFillColor(INK);c.setFont('PlayerBold',19)
+            c.drawString(layout.MARGIN,y-30,ch.title)
+            c.setStrokeColor(LIME);c.setLineWidth(3)
+            c.line(layout.MARGIN,y-39,156,y-39)
+            y-=layout.TITLE_HEIGHT
+            x=layout.MARGIN
+            if ch.stacked:
+                y-=layout.STACK_HEIGHT
+                _pitch(c,x,y+10,width,layout.STACK_HEIGHT-10,*ch.board,caption=caption)
+            elif ch.board:
+                board_width=layout.BOARD_WIDTH if ch.blocks else width
+                _pitch(c,x,44,board_width,y-44,*ch.board,caption=caption,
+                       marker_radius=6 if board_width==layout.BOARD_WIDTH else 8)
+                x+=board_width+layout.GUTTER
+            for block in ch.blocks:
+                extra=min(spare/count, (110 if blank else 4*len(block.rows)))
+                y=_player_block(c,block,x,y,ch.width,ch.size,ch.leading,extra)
+        c.showPage()
+
+
+def render_pdf(kind='player',data=None,language=None):
     if kind not in REPORT_SPECS:raise ValueError('Unknown report kind')
+    blank=data is None
     data=data or {}
     spec=REPORT_SPECS[kind]
     buf=BytesIO();c=canvas.Canvas(buf,pagesize=landscape(A4),pageCompression=1)
     c.setTitle('Andrablicken - '+spec['title'].title())
     c.setAuthor('Andrablicken Scouting Network')
+    if kind=='player':
+        language=language or data.get('pdf_language','sv')
+        _player_pdf(c,data,blank,language=='en')
+        c.save()
+        return buf.getvalue()
     total=len(spec['pages'])+1
     overflow=[]
     _cover(c,spec,kind,data);c.showPage()
