@@ -81,3 +81,8 @@ form{margin:0}.form-row{display:grid;grid-template-columns:1fr 1fr;gap:15px}.fie
 .unassign .btn{background:var(--danger);border-color:var(--danger);color:var(--bg)}
 .list-item .report-pdf-actions{margin:0;gap:8px;justify-content:flex-end}
 @media(max-width:820px){.list-item .report-pdf-actions{justify-content:flex-start}}
+
+.report-create{align-items:flex-end}
+.pdf-language{display:grid;gap:6px;max-width:23rem;margin:10px 0;color:var(--lime);font-weight:700;font-size:.88rem}
+.pdf-language select{min-height:42px;width:100%;padding:8px 12px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:8px;font:inherit}
+.pdf-alternative summary{cursor:pointer;color:var(--lime);font-weight:650}

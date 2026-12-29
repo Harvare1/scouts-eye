@@ -39,4 +39,7 @@ jobs:
           print(sys.version, sqlite3.sqlite_version)
           assert app.DB.exists()
           assert (app.ROOT / "static" / "report-check.js").is_file()
-          app.tmpl.get_template("edit_report.html")'
+          app.tmpl.get_template("edit_report.html")
+          for lang in ("sv","en"):
+              pdf=app.render_pdf("player", {"technical":"Test","pdf_language":lang})
+              assert pdf.startswith(b"%PDF-")'

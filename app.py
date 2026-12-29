@@ -899,8 +899,14 @@ async def edit_video(request:Request,aid:int,video_url:str=Form(''),csrf:str=For
     notice(request,'Videolänken uppdaterad. Kontrollera att scouten har rätt behörighet hos videoleverantören.')
     return go(f'/assignments/{aid}')
 
+def player_language(value):
+    if value not in ('sv','en'):
+        raise HTTPException(400,'Välj svenska eller engelska som PDF-språk.')
+    return value
+
+
 @app.post('/assignments/{aid}/reports')
-async def create_report(request:Request,aid:int,kind:str=Form(...),csrf:str=Form(...)):
+async def create_report(request:Request,aid:int,kind:str=Form(...),csrf:str=Form(...),pdf_language:str=Form('sv')):
     u=require_user(request,('scout','admin'));check_token(request,csrf)
     if kind not in ('player','opposition'):raise HTTPException(400)
     now=datetime.now().isoformat(timespec='minutes')
@@ -912,6 +918,7 @@ async def create_report(request:Request,aid:int,kind:str=Form(...),csrf:str=Form
         if a['purpose']=='club' and a['completed']:
             raise HTTPException(409,'Uppdraget är slutfört. Be en administratör att öppna den godkända rapporten för komplettering.')
         payload={'scout_name':u['name'],'match_date':a['match_date'],'source':a['video_url']}
+        if kind=='player':payload['pdf_language']=player_language(pdf_language)
         con.execute("INSERT INTO reports(assignment_id,scout_id,kind,payload,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?)",(aid,u['id'],kind,json.dumps(payload,ensure_ascii=False),'draft',now,now))
         rid=con.execute('SELECT last_insert_rowid() AS id').fetchone()['id']
     return go(f'/reports/{rid}/edit')
@@ -1002,22 +1009,26 @@ async def save_report(request:Request,rid:int):
     if r['status'] in ('approved','submitted'):raise HTTPException(409,'Rapporten är låst.')
     form=await request.form();check_token(request,str(form.get('csrf','')))
     kind=r['kind'];fields=PLAYER_FIELDS if kind=='player' else OPP_FIELDS
-    payload={key:str(form.get(key,'')).strip()[:10000] for key,_ in fields}
-    # Each PDF chapter has its own compact, validated board with players and arrows.
-    raw_tactics=str(form.get('tactics','{}'))[:120000]
-    payload['tactics']=json.dumps(normalize_tactics(raw_tactics),separators=(',',':'))
+    changes={key:str(form[key]).strip()[:10000] for key,_ in fields if key in form}
+    if 'tactics' in form:
+        raw_tactics=str(form['tactics'])[:120000]
+        changes['tactics']=json.dumps(normalize_tactics(raw_tactics),separators=(',',':'))
     action=str(form.get('action','save'))
-    with db() as con:exam=con.execute('SELECT id,enrollment_id FROM academy_examinations WHERE report_id=?',(rid,)).fetchone()
-    issues=[]
-    if action=='submit':
-        if exam:
-            issues=_academy_exam_issues(kind,payload)
-        elif not (payload.get('recommendation') or payload.get('summary')):
-            issues.append('Skriv en rekommendation eller slutsats.' if kind=='opposition' else 'Skriv en rekommendation.')
-    status='submitted' if action=='submit' and not issues else 'draft'
     now=datetime.now().isoformat(timespec='minutes')
     with db() as con:
         r=lock_editable_report(con,u,rid)
+        payload=json.loads(r['payload'])
+        payload.update(changes)
+        if kind=='player':
+            payload['pdf_language']=player_language(form.get('pdf_language',payload.get('pdf_language','sv')))
+        exam=con.execute('SELECT id,enrollment_id FROM academy_examinations WHERE report_id=?',(rid,)).fetchone()
+        issues=[]
+        if action=='submit':
+            if exam:
+                issues=_academy_exam_issues(kind,payload)
+            elif not (payload.get('recommendation') or payload.get('summary')):
+                issues.append('Skriv en rekommendation eller slutsats.' if kind=='opposition' else 'Skriv en rekommendation.')
+        status='submitted' if action=='submit' and not issues else 'draft'
         review_note=r['review_note'] if issues or action=='ai' else ''
         con.execute('UPDATE reports SET payload=?,status=?,review_note=?,updated_at=? WHERE id=?',(json.dumps(payload,ensure_ascii=False),status,review_note,now,rid))
         if exam and action=='submit':
@@ -1046,11 +1057,13 @@ def report_detail(request:Request,rid:int):
     return page(request,'report.html',r=r,payload=json.loads(r['payload']),academy_exam=academy_exam,looks=looks)
 
 @app.get('/reports/{rid}/pdf')
-def report_pdf(request:Request,rid:int,preview:bool=False):
+def report_pdf(request:Request,rid:int,preview:bool=False,language:str|None=None):
     u=require_user(request);r=fetch_report(rid)
     if not r:raise HTTPException(404)
     if not can_view_report(u,r):raise HTTPException(403)
     data=json.loads(r['payload'])
+    if r['kind']=='player' and language is not None:
+        data['pdf_language']=player_language(language)
     body=render_pdf(r['kind'],data)
     filename=f'andrablicken-{r["kind"]}-rapport-{rid}.pdf'
     disposition='inline' if preview else 'attachment'
@@ -1328,7 +1341,7 @@ async def academy_submit_quiz(request:Request,course_id:int):
     return page(request,'academy_quiz_result.html',course=course,score=score,total=len(questions),passed=passed,results=results)
 
 @app.post('/courses/{course_id}/examination/start')
-async def academy_start_exam(request:Request,course_id:int,kind:str=Form(...),csrf:str=Form(...)):
+async def academy_start_exam(request:Request,course_id:int,kind:str=Form(...),csrf:str=Form(...),pdf_language:str=Form('sv')):
     u=require_user(request,('scout',));check_token(request,csrf)
     if kind not in ('player','opposition'):raise HTTPException(400)
     with db() as con:
@@ -1347,6 +1360,7 @@ async def academy_start_exam(request:Request,course_id:int,kind:str=Form(...),cs
             VALUES (?,?,?,?,?,?,?,?,?,?,?)''',(club_id,f'Academy-examination: {course["title"]}','Egen behörig match','','','',instructions,'',u['id'],now,'academy'))
         assignment_id=con.execute('SELECT last_insert_rowid() AS id').fetchone()['id']
         payload={'scout_name':u['name'],'game_context':instructions}
+        if kind=='player':payload['pdf_language']=player_language(pdf_language)
         con.execute("INSERT INTO reports(assignment_id,scout_id,kind,payload,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?)",(assignment_id,u['id'],kind,json.dumps(payload,ensure_ascii=False),'draft',now,now))
         report_id=con.execute('SELECT last_insert_rowid() AS id').fetchone()['id']
         con.execute("INSERT INTO academy_examinations(enrollment_id,assignment_id,report_id,status,created_at) VALUES (?,?,?,'draft',?)",(enrollment['id'],assignment_id,report_id,now))

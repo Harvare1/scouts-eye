@@ -17,6 +17,7 @@ RUN --mount=type=secret,id=proxy_ca,required=false \
     python -m pip check
 
 COPY *.py ./
+COPY fonts/ ./fonts/
 COPY static/ ./static/
 COPY templates/ ./templates/
 RUN install -d -o andrablicken -g andrablicken -m 0700 /app/data
