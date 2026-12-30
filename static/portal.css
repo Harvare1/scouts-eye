@@ -86,3 +86,6 @@ form{margin:0}.form-row{display:grid;grid-template-columns:1fr 1fr;gap:15px}.fie
 .pdf-language{display:grid;gap:6px;max-width:23rem;margin:10px 0;color:var(--lime);font-weight:700;font-size:.88rem}
 .pdf-language select{min-height:42px;width:100%;padding:8px 12px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:8px;font:inherit}
 .pdf-alternative summary{cursor:pointer;color:var(--lime);font-weight:650}
+
+.template-language { margin-top: 12px; }
+.template-language > h3 { margin: 0 0 6px; }

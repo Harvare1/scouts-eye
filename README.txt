@@ -72,7 +72,8 @@ node --test tests/report-rules.test.mjs för att verifiera flödena.
 
 RAPPORTMALLAR
 De tomma mallarna har 8 (spelare) respektive 16 (motståndare) liggande
-A4-sidor och finns för nedladdning i static/. I en ifylld rapport
+A4-sidor. I Mallbibliotek kan båda förhandsgranskas och laddas ner på svenska
+eller engelska. I en ifylld rapport
 anpassas sidantalet efter innehållet. Korta kapitel kan dela sida och långa
 avsnitt fortsätter direkt på nästa sida. För två lagkolumner, skriv respektive
 lagnamn på en egen rad före lagets spelare. Använd samma namn som i profilen.
@@ -95,8 +96,7 @@ som incheckade testfiler. Tecken som saknas i DejaVu Sans kan kräva fler typsni
 Varje motståndarfält visas en gång i rapportens kapitel. Startelvan finns i
 kapitel 3 och formationerna i kapitel 4–5. De 15 tavlorna behåller sina
 kapitelnummer. En äldre fristående tavla visas i formationskapitlet.
-Generera om blankmallen med Python vid ändrad layout genom att skriva
-render_pdf("opposition") från pdf_reports till static/motstandarrapport-mall.pdf.
+Kör python pdf_reports.py för att generera de fyra blankmallarna i static/.
 
 VIDEO
 Portalen visar en länk till matchen hos dess ursprungliga leverantör.

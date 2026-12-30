@@ -6,17 +6,26 @@
 
 <div class="grid cols2 template-grid">
 {% for template in [
-  {'kind':'player','label':'Spelarrapport','pages':8,'file':'spelarrapport-mall.pdf','download':'Andrablicken_Spelarrapport_8_sidor.pdf','description':'Individuell observation och spelarbedömning: identitet, matchkontext, teknik, taktik, fysik, mentalitet och rekommendation.'},
-  {'kind':'opposition','label':'Motståndarrapport','pages':16,'file':'motstandarrapport-mall.pdf','download':'Andrablicken_Motstandarrapport_16_sidor.pdf','description':'Matchanalys av lag: spelmodell, formationer, press, omställningar, fasta situationer, nyckelspelare och matchplan.'}
+  {'kind':'player','en_name':'Player_Report','label':'Spelarrapport','pages':8,'stem':'spelarrapport-mall','sv_name':'Spelarrapport','description':'Individuell observation och spelarbedömning: identitet, matchkontext, teknik, taktik, fysik, mentalitet och rekommendation.'},
+  {'kind':'opposition','en_name':'Opposition_Report','label':'Motståndarrapport','pages':16,'stem':'motstandarrapport-mall','sv_name':'Motstandarrapport','description':'Matchanalys av lag: spelmodell, formationer, press, omställningar, fasta situationer, nyckelspelare och matchplan.'}
 ] %}
 <section class="card template-card">
-  <div class="template-cover"><span>{{template.pages}} SIDOR</span><strong>{{template.label|upper}}</strong><small>SVENSK MALL / VERSION 1.0</small></div>
+  <div class="template-cover"><span>{{template.pages}} SIDOR</span><strong>{{template.label|upper}}</strong></div>
   <h2 class="h2">{{template.label}}</h2>
   <p class="muted">{{template.description}}</p>
-  <div class="buttons">
-    <a class="btn" href="/static/{{template.file}}" target="_blank" rel="noopener">Förhandsgranska →</a>
-    <a class="btn outline" href="/static/{{template.file}}" download="{{template.download}}">Ladda ner PDF ↓</a>
+  {% for lang, language, suffix, filename in [
+    ('sv', 'Svenska', '', 'Andrablicken_' ~ template.sv_name ~ '_' ~ template.pages ~ '_sidor'),
+    ('en', 'Engelska', '-en', 'Andrablicken_' ~ template.en_name ~ '_' ~ template.pages ~ '_pages')
+  ] %}
+  {% set url = '/static/' ~ template.stem ~ suffix ~ '.pdf' %}
+  <div class="template-language">
+    <h3 class="h3">{{language}}</h3>
+    <div class="buttons">
+      <a class="btn outline" href="{{url}}" hreflang="{{lang}}" target="_blank" rel="noopener" aria-label="Förhandsgranska {{template.label|lower}} på {{language|lower}}">Förhandsgranska</a>
+      <a class="btn" href="{{url}}" hreflang="{{lang}}" download="{{filename}}.pdf" aria-label="Ladda ner {{template.label|lower}} på {{language|lower}}">Ladda ner PDF ↓</a>
+    </div>
   </div>
+  {% endfor %}
 
   {% if user['role'] in ['scout','admin'] %}
   <hr class="line">

@@ -1,6 +1,9 @@
 import importlib
 import re
 import sys
+from io import BytesIO
+
+from pypdf import PdfReader
 
 from fastapi.testclient import TestClient
 
@@ -137,12 +140,23 @@ def test_complete_assignment_report_review_and_tenant_flow(monkeypatch, tmp_path
             assert "Motståndarrapport" in library.text
             assert "Testlaget – Motståndarna" in library.text
             assert f'action="/reports/{report_id}/attachment"' in library.text
-            player_template = scout.get("/static/spelarrapport-mall.pdf")
-            opposition_template = scout.get("/static/motstandarrapport-mall.pdf")
-            assert player_template.content.startswith(b"%PDF-")
-            assert opposition_template.content.startswith(b"%PDF-")
-            assert b"/Count 8" in player_template.content
-            assert b"/Count 16" in opposition_template.content
+            for stem, count, titles in (
+                ("spelarrapport-mall", 8, ("SPELARRAPPORT", "Player Report")),
+                ("motstandarrapport-mall", 16, ("MOTSTÅNDARRAPPORT", "Opposition Report")),
+            ):
+                for lang, suffix, title in zip(("sv", "en"), ("", "-en"), titles):
+                    url = f"/static/{stem}{suffix}.pdf"
+                    links = re.findall(rf'<a [^>]*href="{re.escape(url)}"[^>]*>', library.text)
+                    assert len(links) == 2 and all(f'hreflang="{lang}"' in link for link in links)
+                    assert any('target="_blank"' in link for link in links)
+                    assert any('download="Andrablicken_' in link for link in links)
+                    response = scout.get(url)
+                    assert response.status_code == 200 and response.headers["content-type"] == "application/pdf"
+                    pages = PdfReader(BytesIO(response.content)).pages
+                    assert len(pages) == count and title in pages[0].extract_text()
+                    footer = "INTERN SCOUTINGRAPPORT" if lang == "sv" else "INTERNAL SCOUTING REPORT"
+                    assert all(footer in page.extract_text() for page in pages[1:])
+                    assert f"{count:02d} / {count:02d}" in pages[-1].extract_text()
 
             edit_page = scout.get(f"/reports/{report_id}/edit")
             assert "Bedöm spelaren med konkreta observationer." not in edit_page.text
