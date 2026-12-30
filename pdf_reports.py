@@ -3,16 +3,14 @@ Not a reproduction of PFSA's graphics, text, or page layouts.
 """
 from io import BytesIO
 from pathlib import Path
-import re
 import json
 import math
-import player_layout as layout
+import report_layout as layout
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import landscape, A4
 from reportlab.lib.colors import HexColor
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.lib.utils import simpleSplit
 from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4 as PORTRAIT_A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -28,8 +26,8 @@ if Path(FONT_REG).exists():
 else:
     REG, BOLD = 'Helvetica', 'Helvetica-Bold'
 
-# Embed the same Unicode fonts in player reports on Windows and in Docker.
-for face,filename in (('PlayerText','DejaVuSans.ttf'),('PlayerBold','DejaVuSans-Bold.ttf')):
+# Embed the same Unicode fonts in scouting reports on Windows and in Docker.
+for face,filename in (('ReportText','DejaVuSans.ttf'),('ReportBold','DejaVuSans-Bold.ttf')):
     pdfmetrics.registerFont(TTFont(face, str(Path(__file__).parent/'fonts'/filename)))
 
 DARK = HexColor('#101713'); DEEP=HexColor('#19271C'); LIME=HexColor('#d7f179')
@@ -80,20 +78,20 @@ REPORT_SPECS = {
  ]},
  'opposition': {'title':'MOTSTÅNDARRAPPORT','subtitle':'Matchanalys, spelmodell och matchplan','pages':[
  ('MATCHINFORMATION',[('Lag, tävling och match','team','opponent','competition','match_date','result','venue'),('Scout och videokälla','scout_name','source')]),
- ('MATCHBILD & LAGUPPSTÄLLNING',[('Sammanfattning av matchbilden med exakta minuter','game_context'),('Laguppställning och formationer','starting_eleven','starting_shape','build_up_shape','established_shape'),('Viktiga händelser – en situation per punkt med exakt minut','observations')]),
+ ('MATCHBILD & LAGUPPSTÄLLNING',[('Sammanfattning av matchbilden med exakta minuter','game_context'),('Viktiga händelser – en situation per punkt med exakt minut','observations')]),
  ('LAGUPPSTÄLLNING & BYTEN',[('Startelva, byten och roller','starting_eleven'),('Matchbild före första betydande byte','before_substitution'),('Matchbild efter första betydande byte','after_substitution')]),
- ('FORMATION & FORM',[('Utgångsformation','starting_shape'),('Grundstruktur och formationsförändringar','shape'),('3 senaste matchresultaten','recent_form'),('Viktig information','strengths')]),
- ('FORMATION ÖVER MATCHENS FASER',[('Uppspelsformation','build_up_shape'),('Etableringsformation','established_shape'),('Förändringar efter byten','bench')]),
- ('SPELARANALYS: STARTELVA',[('Nyckelspelare, nummer, roll och beteenden','key_players'),('Dynamik och relationer i lagdelarna','observations')]),
- ('SPELARANALYS: BÄNK & ALTERNATIV',[('Avbytare, alternativa uppställningar','bench'),('Risker och möjligheter vid byten','weaknesses')]),
+ ('FORMATION & FORM',[('Utgångsformation','starting_shape'),('Grundstruktur och formationsförändringar','shape'),('3 senaste matchresultaten','recent_form')]),
+ ('FORMATION ÖVER MATCHENS FASER',[('Uppspelsformation','build_up_shape'),('Etableringsformation','established_shape')]),
+ ('SPELARANALYS: STARTELVA',[('Nyckelspelare, nummer, roll och beteenden','key_players')]),
+ ('SPELARANALYS: BÄNK & ALTERNATIV',[('Avbytare, alternativa uppställningar','bench')]),
  ('FASTA SITUATIONER: ANFALL',[('Offensiva hörnor och frisparkar','set_attacking'),('Hörnvarianter och löpvägar','corners')]),
  ('FASTA SITUATIONER: FÖRSVAR',[('Markering, zon, andra bollar','set_defending'),('Frisparkar och inkast','free_kicks')]),
  ('FÖRSVARSORGANISATION',[('Presshöjd, linjer och avstånd','defend_shape'),('Försvarsprinciper utan boll','out_possession'),('Utlösande pressignaler','high_press'),('Lågt och medelhögt block','low_block')]),
  ('ANFALLSORGANISATION',[('Uppspel, progression och överbelastningar','attack_shape'),('Mönster och prioriterade ytor','in_possession')]),
- ('OMSTÄLLNINGSSPEL',[('Offensiva omställningar','transitions_attack'),('Defensiva omställningar','transitions_defense'),('Press och återerövring','high_press')]),
- ('STYRKOR OCH SÅRBARHETER',[('Övergripande styrkor','strengths'),('Så kan motståndaren angripas','weaknesses'),('Matchbild / balans','game_context')]),
- ('MATCHPLAN & CHECKLISTA',[('Offensiva principer mot motståndaren','recommendation'),('Hur pressar och försvarar de?','high_press'),('Vilka ytor lämnar de?','weaknesses'),('Fasta situationer att förbereda','set_defending')]),
- ('SLUTSATS',[('Tre viktigaste slutsatserna','summary'),('Rekommendationer och prioriteringar','recommendation'),('Begränsningar / behov av fler observationer','limitations')]),
+ ('OMSTÄLLNINGSSPEL',[('Offensiva omställningar','transitions_attack'),('Defensiva omställningar','transitions_defense')]),
+ ('STYRKOR OCH SÅRBARHETER',[('Övergripande styrkor','strengths'),('Så kan motståndaren angripas','weaknesses')]),
+ ('MATCHPLAN & CHECKLISTA',[('Rekommendationer och prioriteringar','recommendation')]),
+ ('SLUTSATS',[('Tre viktigaste slutsatserna','summary'),('Begränsningar / behov av fler observationer','limitations')]),
  ]}
 }
 
@@ -132,84 +130,19 @@ def _cover(c, spec, report_kind, data, total=None):
     c.setFillColor(WHITE);c.setFont(BOLD,22);c.drawString(96,PAGE_H-55,'ANDRABLICKEN')
     c.setFont(REG,9);c.setFillColor(HexColor('#C0CCBC'));c.drawString(98,PAGE_H-73,'SCOUTING NETWORK')
     c.setFillColor(LIME);c.rect(48,PAGE_H-178,56,6,fill=1,stroke=0)
-    c.setFont(BOLD,41);c.setFillColor(WHITE)
+    title_size=min(41,425/pdfmetrics.stringWidth(spec['title'],BOLD,1))
+    c.setFont(BOLD,title_size);c.setFillColor(WHITE)
     c.drawString(48,PAGE_H-243,spec['title'])
     c.setFont(REG,13);c.drawString(48,PAGE_H-271,spec['subtitle'])
-    if report_kind=='player':
-        english=spec['english']
-        name=_safe(data.get('player_name'))
-        lines=list(layout.wrap(name,'PlayerBold',19,425))
-        if len(lines)<=3:
-            c.setFillColor(LIME);c.setFont('PlayerBold',19)
-            for i,line in enumerate(lines):c.drawString(48,215-i*24,line)
-        c.setFillColor(HexColor('#B3C0B1'));c.setFont(REG,10)
-        c.drawString(48,51,'Confidential scouting material' if english else 'Konfidentiellt scoutingmaterial')
-        c.drawRightString(PAGE_W-48,51,f'01 / {total:02d}')
-        return
-    c.setFillColor(LIME);c.setFont(BOLD,11)
-    c.drawString(48,108,'SVENSK MALL  /  VERSION 1.0')
-    c.setFont(REG,10);c.setFillColor(HexColor('#B3C0B1'))
-    name=_safe(data.get('player_name') or data.get('team'))
-    if name:c.drawString(48,85,'Objekt: '+name[:55])
-    c.drawString(48,51,'Konfidentiellt arbetsmaterial · Egen rapportstruktur')
-
-def _field_block(c,x,top,w,h,title,keys,data,overflow,report_kind):
-    y=top-h
-    c.setFillColor(PALE);c.roundRect(x,y,w,h,5,stroke=0,fill=1)
-    c.setFillColor(DEEP);c.roundRect(x,y+h-28,w,28,5,stroke=0,fill=1)
-    c.rect(x,y+h-28,w,14,fill=1,stroke=0)
-    c.setFillColor(LIME);c.rect(x+12,y+h-18,18,3,fill=1,stroke=0)
-    c.setFillColor(WHITE);c.setFont(BOLD,9.4);c.drawString(x+37,y+h-19,title.upper()[:95])
-    cy=y+h-44
-    keys=list(keys)
-    font_size=8.8
-    row_h=(h-42)/max(1,len(keys))
-    for idx,key in enumerate(keys):
-        label=dict(PLAYER_FIELDS if report_kind=='player' else OPP_FIELDS).get(key,key)
-        v=_safe(data.get(key))
-        if len(keys)>1:
-            # Fixed-height labelled rows, so a long field cannot overlap the next one.
-            label_x=x+13; value_x=x+190; value_w=w-205
-            c.setFont(BOLD,8.1);c.setFillColor(GREY)
-            c.drawString(label_x,cy,label[:33])
-            text_top=cy
-            min_next=cy-row_h
-            max_lines=max(1,int((row_h-6)/11))
-            if v:
-                lines=[]
-                for para in v.split('\n'):
-                    lines.extend(simpleSplit(para,REG,font_size,value_w) or [''])
-                if len(lines)>max_lines:
-                    overflow.append((title,label,v))
-                    lines=lines[:max_lines]
-                    if max_lines>1:lines[-1]='[Forts. i bilaga]'
-                c.setFont(REG,font_size);c.setFillColor(INK)
-                for z,line in enumerate(lines):
-                    if text_top-z*11>min_next+1:c.drawString(value_x,text_top-z*11,line[:145])
-            else:
-                c.setStrokeColor(LINE);c.setLineWidth(.75)
-                c.line(value_x,cy-4,x+w-13,cy-4)
-            cy-=row_h
-        else:
-            c.setFont(BOLD,8.2);c.setFillColor(GREY);c.drawString(x+13,cy,label[:100])
-            cy-=19
-            available=cy-y-16
-            max_lines=max(1,int(available/12))
-            if v:
-                lines=[]
-                for para in v.split('\n'):
-                    lines.extend(simpleSplit(para,REG,font_size,w-30) or [''])
-                if len(lines)>max_lines:
-                    overflow.append((title,label,v))
-                    lines=lines[:max_lines]
-                    if max_lines>1:lines[-1]='[Fortsättning i bilaga]'
-                c.setFillColor(INK);c.setFont(REG,font_size)
-                for z,line in enumerate(lines):c.drawString(x+13,cy-z*12,line[:160])
-            else:
-                c.setStrokeColor(LINE);c.setLineWidth(.75)
-                for z in range(max_lines):
-                    ly=cy-4-z*21
-                    if ly>y+12:c.line(x+13,ly,x+w-13,ly)
+    english=spec['english']
+    name=_safe(data.get('player_name' if report_kind=='player' else 'team'))
+    lines=list(layout.wrap(name,'ReportBold',19,425))
+    if len(lines)<=3:
+        c.setFillColor(LIME);c.setFont('ReportBold',19)
+        for i,line in enumerate(lines):c.drawString(48,215-i*24,line)
+    c.setFillColor(HexColor('#B3C0B1'));c.setFont(REG,10)
+    c.drawString(48,51,'Confidential scouting material' if english else 'Konfidentiellt scoutingmaterial')
+    c.drawRightString(PAGE_W-48,51,f'01 / {total:02d}')
 
 def _pitch_geometry(x,y,w,h):
     """Fit a 105 x 68 pitch inside the available area without distortion."""
@@ -293,70 +226,10 @@ def _chapter_tactics(data,chapter_key,title):
             markers=board.get('markers',[]);arrows=board.get('arrows',[])
             return (markers if isinstance(markers,list) else [],arrows if isinstance(arrows,list) else [])
         return [],[]
-    legacy_diagrams={'FORMATION OCH POSITION','FORMATION & FORM','FORMATION ÖVER MATCHENS FASER',
-        'FASTA SITUATIONER: ANFALL','FASTA SITUATIONER: FÖRSVAR',
-        'FÖRSVARSORGANISATION','ANFALLSORGANISATION','OMSTÄLLNINGSSPEL'}
+    legacy_diagrams={'FORMATION OCH POSITION','FORMATION & FORM'}
     return (tactics,[]) if isinstance(tactics,list) and title in legacy_diagrams else ([],[])
 
-def _inner(c, spec, index, total, page, data,overflow,report_kind,chapter_key):
-    title,groups = page
-    _brand(c,spec['title'],index,total)
-    c.setFillColor(INK);c.setFont(BOLD,20);c.drawString(36,PAGE_H-105,title)
-    c.setStrokeColor(LIME);c.setLineWidth(3);c.line(36,PAGE_H-115,156,PAGE_H-115)
-    area_top=PAGE_H-135
-    usable=area_top-53
-    padding=13
-    n=len(groups)
-    weights=[1]*n
-    if n==2: weights=[1.15,1]
-    elif n==3: weights=[.9,1.1,1]
-    elif n==4: weights=[1,1,1,1]
-    markers,arrows=_chapter_tactics(data,chapter_key,title)
-    if markers or arrows:
-        pitch_w=356
-        _pitch(c,36,53,pitch_w,usable,markers,arrows)
-        field_x=36+pitch_w+15
-        field_w=PAGE_W-36-field_x
-    else:field_x=36;field_w=PAGE_W-72
-    available=usable-padding*(n-1)
-    heights=[available*w/sum(weights) for w in weights]
-    yy=area_top
-    for (block_title,*keys),h in zip(groups,heights):
-        _field_block(c,field_x,yy,field_w,h,block_title,keys,data,overflow,report_kind)
-        yy-=h+padding
-
-def _append_fulltext(c,spec,items,total):
-    """Add complete field content when a PDF summary box is too small.
-
-    Nothing is silently lost: long narratives continue on extra pages.
-    """
-    page_no=total
-    def start_page():
-        nonlocal page_no
-        page_no+=1
-        _brand(c,spec['title']+' / BILAGA',page_no,page_no)
-        c.setFillColor(INK);c.setFont(BOLD,20)
-        c.drawString(36,PAGE_H-110,'KOMPLETTERANDE RAPPORTTEXT')
-        c.setStrokeColor(LIME);c.setLineWidth(3);c.line(36,PAGE_H-121,200,PAGE_H-121)
-        return PAGE_H-158
-    y=None
-    for title,label,v in items:
-        if y is None:y=start_page()
-        if y<100:
-            c.showPage();y=start_page()
-        c.setFillColor(DEEP);c.setFont(BOLD,9);c.drawString(40,y,title[:100].upper());y-=19
-        c.setFillColor(GREY);c.setFont(BOLD,8.5);c.drawString(40,y,label[:100]);y-=17
-        for paragraph in v.split('\n'):
-            lines=simpleSplit(paragraph,REG,9.4,PAGE_W-83) or ['']
-            for line in lines:
-                if y<60:
-                    c.showPage();y=start_page()
-                c.setFillColor(INK);c.setFont(REG,9.4);c.drawString(40,y,line);y-=14
-            y-=5
-        y-=15
-    if y is not None:c.showPage()
-
-def _player_block(c,block,x,top,width,size,leading,extra):
+def _report_block(c,block,x,top,width,size,leading,extra):
     size=block.text_size or size
     height=layout.BLOCK_OVERHEAD-10+len(block.rows)*leading+extra
     c.setFillColor(PALE)
@@ -366,8 +239,8 @@ def _player_block(c,block,x,top,width,size,leading,extra):
     c.rect(x,top-25,width,12,fill=1,stroke=0)
     c.setFillColor(LIME);c.rect(x+13,top-14,15,3,fill=1,stroke=0)
     c.setFillColor(WHITE)
-    title_size=min(10.5,(width-48)/pdfmetrics.stringWidth(block.title,'PlayerBold',1))
-    c.setFont('PlayerBold',title_size);c.drawString(x+36,top-16,block.title)
+    title_size=min(10.5,(width-48)/pdfmetrics.stringWidth(block.title,'ReportBold',1))
+    c.setFont('ReportBold',title_size);c.drawString(x+36,top-16,block.title)
     c.setStrokeColor(LINE);c.setLineWidth(.7)
     if block.style=='teams':
         c.line(x+width/2,top-30,x+width/2,top-height+5)
@@ -376,7 +249,7 @@ def _player_block(c,block,x,top,width,size,leading,extra):
         y=top-30-(i+.5)*step-size*.32
         if block.style=='profile':
             c.setFillColor(GREY)
-            c.setFont('PlayerBold',min(9,154/max(1,pdfmetrics.stringWidth(left,'PlayerBold',1))))
+            c.setFont('ReportBold',min(9,154/max(1,pdfmetrics.stringWidth(left,'ReportBold',1))))
             c.drawString(x+13,y,left)
             start=x+180
             if left and i:c.line(x+13,y+step*.8,x+width-13,y+step*.8)
@@ -384,10 +257,10 @@ def _player_block(c,block,x,top,width,size,leading,extra):
         else:
             start=x+13
             text=left
-        c.setFillColor(INK);c.setFont('PlayerText',size)
+        c.setFillColor(INK);c.setFont('ReportText',size)
         if i==block.team_row:
-            longest=max(pdfmetrics.stringWidth(s,'PlayerBold',1) for s in (left,right))
-            c.setFont('PlayerBold',min(size,(width/2-24)/max(1,longest)))
+            longest=max(pdfmetrics.stringWidth(s,'ReportBold',1) for s in (left,right))
+            c.setFont('ReportBold',min(size,(width/2-24)/max(1,longest)))
         if text:c.drawString(start,y,text)
         if block.style=='teams' and right:c.drawString(x+width/2+11,y,right)
         if not text and not right:
@@ -401,19 +274,22 @@ def _player_block(c,block,x,top,width,size,leading,extra):
     return top-height-10
 
 
-def _player_pdf(c,data,blank,english):
-    spec=dict(REPORT_SPECS['player'],english=english)
-    if english:
+def _report_pdf(c,kind,data,blank,english):
+    spec=dict(REPORT_SPECS[kind],english=english)
+    if english and kind=='opposition':
+        spec.update(title='Opposition Report',subtitle='Match analysis, playing style and match plan')
+    elif english:
         spec.update(title='Player Report',subtitle='Individual observation and player assessment')
     footer='INTERNAL SCOUTING REPORT' if english else 'INTERN SCOUTINGRAPPORT'
     caption='Tactical board  /  Positions and movements' if english else 'Taktiktavla  /  Positioner och rörelser'
     top=PAGE_H-71
     height=top-44
     width=PAGE_W-2*layout.MARGIN
-    pages=layout.plan(spec,data,PLAYER_FIELDS,_chapter_tactics,'PlayerText',width,height,english,blank)
+    fields=PLAYER_FIELDS if kind=='player' else OPP_FIELDS
+    pages=layout.plan(kind,spec,data,fields,_chapter_tactics,'ReportText',width,height,english,blank)
     total=1+len(pages)
-    c.setTitle('Andrablicken - '+('Player Report' if english else 'Spelarrapport'))
-    _cover(c,spec,'player',data,total)
+    c.setTitle('Andrablicken - '+(spec['title'] if english else spec['title'].capitalize()))
+    _cover(c,spec,kind,data,total)
     c.showPage()
     for number,chapters in enumerate(pages,2):
         _brand(c,spec['title'],number,total,footer)
@@ -421,7 +297,7 @@ def _player_pdf(c,data,blank,english):
         spare=height-sum(ch.height for ch in chapters)
         count=sum(len(ch.blocks) for ch in chapters)
         for ch in chapters:
-            c.setFillColor(INK);c.setFont('PlayerBold',19)
+            c.setFillColor(INK);c.setFont('ReportBold',19)
             c.drawString(layout.MARGIN,y-30,ch.title)
             c.setStrokeColor(LIME);c.setLineWidth(3)
             c.line(layout.MARGIN,y-39,156,y-39)
@@ -436,8 +312,8 @@ def _player_pdf(c,data,blank,english):
                        marker_radius=6 if board_width==layout.BOARD_WIDTH else 8)
                 x+=board_width+layout.GUTTER
             for block in ch.blocks:
-                extra=min(spare/count, (110 if blank else 4*len(block.rows)))
-                y=_player_block(c,block,x,y,ch.width,ch.size,ch.leading,extra)
+                extra=spare/count if blank else min(spare/count, 4*len(block.rows))
+                y=_report_block(c,block,x,y,ch.width,ch.size,ch.leading,extra)
         c.showPage()
 
 
@@ -445,28 +321,11 @@ def render_pdf(kind='player',data=None,language=None):
     if kind not in REPORT_SPECS:raise ValueError('Unknown report kind')
     blank=data is None
     data=data or {}
-    spec=REPORT_SPECS[kind]
     buf=BytesIO();c=canvas.Canvas(buf,pagesize=landscape(A4),pageCompression=1)
-    c.setTitle('Andrablicken - '+spec['title'].title())
     c.setAuthor('Andrablicken Scouting Network')
-    if kind=='player':
-        language=language or data.get('pdf_language','sv')
-        _player_pdf(c,data,blank,language=='en')
-        c.save()
-        return buf.getvalue()
-    total=len(spec['pages'])+1
-    overflow=[]
-    _cover(c,spec,kind,data);c.showPage()
-    for idx,page in enumerate(spec['pages'],start=2):
-        _inner(c,spec,idx,total,page,data,overflow,kind,f'chapter_{idx-1:02d}');c.showPage()
-    if overflow:
-        # Preserve first occurrence for values that appear in multiple summaries.
-        seen=set();unique=[]
-        for title,label,value in overflow:
-            marker=(label,value)
-            if marker not in seen:seen.add(marker);unique.append((title,label,value))
-        _append_fulltext(c,spec,unique,total)
-    c.save();buf.seek(0)
+    language=language or data.get('pdf_language','sv')
+    _report_pdf(c,kind,data,blank,language=='en')
+    c.save()
     return buf.getvalue()
 
 def render_scout_profile_pdf(data,verified_assignments=None,verified_reports=None):

@@ -8,21 +8,17 @@
 </details>
 {% endif %}
 <div class="eyebrow"><a href="/assignments/{{r['assignment_id']}}">Till uppdrag</a> / Rapport #{{r['id']}}</div><h1 class="title">{{'SPELARRAPPORT' if r['kind']=='player' else 'MOTSTÅNDARRAPPORT'}}.</h1><p class="subtitle">{{r['assignment_title']}} · {{r['fixture']}} · {{r['author_name']}} · <span class="tag {{r['status']}}">{{'Godkänd' if r['status']=='approved' else ('Inskickad' if r['status']=='submitted' else ('Komplettera' if r['status']=='changes_requested' else 'Utkast'))}}</span></p>
-{% if r.kind=='player' %}
   {% set english = payload.get('pdf_language')=='en' %}
   <p class="small muted">Sparat PDF-språk · {{ 'Engelska' if english else 'Svenska' }}</p>
-{% endif %}
 <div class="buttons">
   {{ pdf_links(r) }}
   {% if r.uploaded_file %}{{ pdf_links(r, attachment=true) }}{% endif %}
   {% if user['role'] in ['scout','admin'] and r['status'] in ['draft','changes_requested'] %}<a class="btn outline" href="/reports/{{r['id']}}/edit">Redigera rapport</a>{% endif %}</div>
-{% if r.kind=='player' %}
 <details class="pdf-alternative">
   <summary>Öppna på {{ 'svenska' if english else 'engelska' }}</summary>
   <p class="small muted">Bara rubriker och etiketter byter språk. Rapportens sparade språk och dina observationer ändras inte.</p>
   <div class="buttons">{{ pdf_links(r, compact=true, language='sv' if english else 'en') }}</div>
 </details>
-{% endif %}
 {% if user['role'] in ['admin','scout'] and r['review_note'] %}<div class="info">Kommentar från granskare: {{r['review_note']}}</div>{% endif %}{% if r['status']=='approved' and r['delivery_note'] and user['role'] in ['admin','club'] %}<div class="info"><strong>Leveransmeddelande till klubben:</strong> {{r['delivery_note']}}</div>{% endif %}{% if academy_exam %}<div class="info"><strong>Academy-examination:</strong> {{academy_exam['status']|academy_status}}{% if academy_exam['total_score'] is not none %} · {{academy_exam['total_score']}}/100 poäng{% endif %}. Den här rapporten bedöms manuellt och ger inte behörighet till klubbuppdrag.</div>{% endif %}
 <div class="grid cols2" style="margin-top:22px"><div class="card"><h2 class="h3">Sammanfattning</h2><p>{{payload.get('summary') or payload.get('game_context') or 'Inte ifyllt.'}}</p></div><div class="card"><h2 class="h3">Rekommendation</h2><p>{{payload.get('recommendation') or 'Inte ifyllt.'}}</p></div></div>
 {% if user['role']=='admin' and not academy_exam and r['status'] in ['submitted','approved'] %}<div class="card" style="margin-top:25px"><h2 class="h3">Kvalitetsgranskning</h2><p class="muted small">Godkännande gör rapporten synlig för klubbens inloggade användare.</p><form method="post" action="/reports/{{r['id']}}/review"><input type="hidden" name="csrf" value="{{csrf}}"><label class="field"><span>Intern kommentar till scout</span><textarea name="review_note" maxlength="3000" placeholder="Syns endast för scouten och admin."></textarea></label><label class="field"><span>Leveransmeddelande till klubben (valfritt)</span><textarea name="delivery_note" maxlength="3000">{{r['delivery_note']}}</textarea><small>Visas för klubben vid godkänd leverans.</small></label>{% if r['status']=='approved' %}<p class="small muted">Om rapporten öppnas för komplettering blir den otillgänglig för klubben tills den godkänns igen.</p>{% endif %}<div class="buttons"><button class="btn" name="decision" value="approve">Godkänn och dela med klubben</button><button class="btn outline" name="decision" value="changes">{{'Öppna för komplettering' if r['status']=='approved' else 'Begär ändringar'}}</button></div></form></div>{% endif %}

@@ -71,7 +71,8 @@ Kör python -m pytest -q efter installation av requirements-dev.txt och
 node --test tests/report-rules.test.mjs för att verifiera flödena.
 
 RAPPORTMALLAR
-Spelarrapportens tomma mall har 8 liggande A4-sidor. I en ifylld rapport
+De tomma mallarna har 8 (spelare) respektive 16 (motståndare) liggande
+A4-sidor och finns för nedladdning i static/. I en ifylld rapport
 anpassas sidantalet efter innehållet. Korta kapitel kan dela sida och långa
 avsnitt fortsätter direkt på nästa sida. För två lagkolumner, skriv respektive
 lagnamn på en egen rad före lagets spelare. Använd samma namn som i profilen.
@@ -84,16 +85,18 @@ och separata uppladdade bilagor är oförändrade. Språket lagras i rapportens
 befintliga JSON som pdf_language (sv/en). Äldre rapporter tolkas som svenska.
 Ingen migrering, ny konfiguration eller översättningstjänst krävs.
 
-Spelarrapporter bäddar in DejaVu Sans och Bold från fonts/ (LICENSE_DEJAVU,
+Båda rapporttyperna bäddar in DejaVu Sans och Bold från fonts/ (LICENSE_DEJAVU,
 oförändrade filer ur Matplotlib 3.10.8). Mappen kopieras av Dockerfile.
 Installera requirements-dev.txt och kör python -m pytest -q samt
 node --test tests/report-rules.test.mjs. Kontrollera längre texter genom
 att rendera varje PDF-sida med pdftoppm -png. Använd inte riktiga spelardata
 som incheckade testfiler. Tecken som saknas i DejaVu Sans kan kräva fler typsnitt.
 
-Motståndarrapport: 16 flersidiga A4-landskapsark, PDF.
-Blankmallarna finns i static/ och kan laddas ner utan registrering.
-Motståndarrapporter med mycket text kan få extra bilagesidor så att inget innehåll försvinner.
+Varje motståndarfält visas en gång i rapportens kapitel. Startelvan finns i
+kapitel 3 och formationerna i kapitel 4–5. De 15 tavlorna behåller sina
+kapitelnummer. En äldre fristående tavla visas i formationskapitlet.
+Generera om blankmallen med Python vid ändrad layout genom att skriva
+render_pdf("opposition") från pdf_reports till static/motstandarrapport-mall.pdf.
 
 VIDEO
 Portalen visar en länk till matchen hos dess ursprungliga leverantör.

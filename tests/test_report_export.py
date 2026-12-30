@@ -6,8 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pypdf import PdfReader
 
-from pdf_reports import PLAYER_FIELDS, REPORT_SPECS, render_pdf
-from player_layout import EN_TITLES, lineups
+from pdf_reports import OPP_FIELDS, PLAYER_FIELDS, REPORT_SPECS, render_pdf
+from report_layout import EN_OPPOSITION_FIELDS, EN_OPPOSITION_TITLES, EN_TITLES, lineups
 from test_report_editor import csrf_from, load_application, login
 
 
@@ -71,15 +71,20 @@ def test_lineups_keep_both_sides_and_unknown_text():
     assert len(pages(render_pdf("player", {"events": "", "technical": "   "}))) == 1
 
 
-def test_saved_language_and_one_off_exports(monkeypatch, tmp_path):
+@pytest.mark.parametrize("kind, field, title", [
+    ("player", "technical", "Player Report"),
+    ("opposition", "observations", "Opposition Report"),
+])
+def test_saved_language_and_one_off_exports(monkeypatch, tmp_path, kind, field, title):
+    swedish = REPORT_SPECS[kind]["title"]
     app = load_application(monkeypatch, tmp_path)
     with app.db() as con:
         aid = con.execute("SELECT id FROM assignments WHERE scout_id IS NOT NULL LIMIT 1").fetchone()[0]
     with TestClient(app.app) as scout:
         login(scout, "scout")
         assignment = scout.get(f"/assignments/{aid}")
-        assert 'name="pdf_language"' in assignment.text
-        create = {"csrf": csrf_from(assignment), "kind": "player", "pdf_language": "en"}
+        assert assignment.text.count('name="pdf_language"') == 2
+        create = {"csrf": csrf_from(assignment), "kind": kind, "pdf_language": "en"}
         response = scout.post(f"/assignments/{aid}/reports", data=create, follow_redirects=False)
         edit = response.headers["location"]
         report = edit.removesuffix("/edit")
@@ -87,24 +92,73 @@ def test_saved_language_and_one_off_exports(monkeypatch, tmp_path):
         assert 'value="en" selected' in editor.text
         csrf = csrf_from(editor)
         note = "Egen observation som inte ska översättas."
-        saved = scout.post(report+"/save", data={"csrf":csrf, "technical":note, "action":"save"})
+        saved = scout.post(report+"/save", data={"csrf":csrf, field:note, "action":"save"})
         assert saved.status_code == 200
+        assert "Öppna på svenska" in scout.get(report).text
         for preview, disposition in (("true", "inline"), ("false", "attachment")):
             response = scout.get(report+"/pdf?preview="+preview)
             assert response.headers["content-disposition"].startswith(disposition)
             text = "\n".join(pages(response.content))
-            assert "Player Report" in text and note in text
+            assert title in text and note in text
         assert scout.post(report+"/save", data={"csrf":csrf, "pdf_language":"de"}).status_code == 400
         assert scout.get(report+"/pdf?language=de").status_code == 400
         scout.post(report+"/save", data={"csrf":csrf, "pdf_language":"sv"})
         assert 'value="sv" selected' in scout.get(edit).text
-        assert "Player Report" in pages(scout.get(report+"/pdf?preview=true&language=en").content)[0]
-        assert "SPELARRAPPORT" in pages(scout.get(report+"/pdf").content)[0]
+        assert title in pages(scout.get(report+"/pdf?preview=true&language=en").content)[0]
+        assert swedish in pages(scout.get(report+"/pdf").content)[0]
         rid = int(report.split("/")[-1])
         payload = json.loads(app.fetch_report(rid)["payload"])
-        assert payload["technical"] == note and payload["pdf_language"] == "sv"
+        assert payload[field] == note and payload["pdf_language"] == "sv"
         del payload["pdf_language"]
         with app.db() as con:
             con.execute("UPDATE reports SET payload=? WHERE id=?", (json.dumps(payload),rid))
-        assert "SPELARRAPPORT" in pages(scout.get(report+"/pdf?preview=true").content)[0]
+        assert swedish in pages(scout.get(report+"/pdf?preview=true").content)[0]
         assert json.loads(app.fetch_report(rid)["payload"]) == payload
+
+
+@pytest.mark.parametrize("language", ["sv", "en"])
+def test_opposition_chapters_and_fields_exactly_once(language):
+    data = {key: f"Fält-{i:02d}-åäö" for i, (key, _) in enumerate(OPP_FIELDS)}
+    assert set(EN_OPPOSITION_FIELDS) == set(data)
+    chapters = REPORT_SPECS["opposition"]["pages"]
+    assert sorted(k for _, groups in chapters for _, *keys in groups for k in keys) == sorted(data)
+    output = pages(render_pdf("opposition", data, language))
+    assert 1 < len(output) < 16
+    text = "\n".join(output[1:])
+    for value in data.values():
+        assert text.count(value) == 1
+    if language == "en":
+        assert "Opposition Report" in output[0] and "Confidential" in output[0]
+        assert "INTERNAL SCOUTING REPORT" in text
+        for label in (*EN_OPPOSITION_TITLES, *EN_OPPOSITION_FIELDS.values()):
+            assert label in text
+        assert "Motståndarlag" not in text and "Slutsats" not in text
+    else:
+        assert "MOTSTÅNDARRAPPORT" in output[0]
+        assert all(title in text for title, _ in chapters)
+    assert len(pages(render_pdf("opposition", language=language))) == 16
+    assert len(pages(render_pdf("opposition", {"summary": "  "}, language))) == 1
+
+
+@pytest.mark.parametrize("language", ["sv", "en"])
+def test_opposition_continuations_and_boards(language):
+    events = [f"OBS{i:04d} – Överlappar längs kanten." for i in range(153)]
+    board = {"markers": [{"x": .5, "y": .5, "number": 7}]}
+    data = {
+        "observations": "\n".join(events),
+        "starting_eleven": "Home\nKapten Alfa\nAway\nKapten Beta",
+        "summary": "Slutpunkt", "source": "https://example.test/" + "w" * 950,
+        "tactics": {f"chapter_{n:02d}": board for n in range(1, 16)},
+    }
+    output = pages(render_pdf("opposition", data, language))
+    text = "\n".join(output)
+    assert text.count("Tactical board" if language == "en" else "Taktiktavla") == 15
+    assert re.findall("OBS[0-9]+", text) == [e.split()[0] for e in events]
+    assert text.count("Överlappar längs kanten.") == len(events)
+    # A page break inserts a footer and continuation headings between URL fragments.
+    assert text.count("https://example.test/") == 1
+    assert "".join(re.findall(r"w{10,}", text)) == "w" * 950
+    assert all(text.count(word) == 1 for word in ("Slutpunkt", "Kapten Alfa", "Kapten Beta"))
+    assert "BILAGA" not in text
+    legacy = {"tactics": json.dumps(board["markers"])}
+    assert "\n".join(pages(render_pdf("opposition", legacy))).count("Taktiktavla") == 1
