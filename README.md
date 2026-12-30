@@ -58,7 +58,7 @@ Vid start migreras äldre SQLite-databaser automatiskt med status och sessionsve
 
 ## Mallbibliotek och rapportfiler
 
-Inloggade användare når `/mallbibliotek` för att välja och ladda ner den 8-sidiga spelarrapportmallen eller den 16-sidiga motståndarrapportmallen. Scouter och administratörer kan därifrån ladda upp en färdig PDF till en redigerbar rapport för rätt uppdrag, match och klubb. Samma roll- och klubbkontroller gäller som i rapportflödet, och klubben ser filen först efter godkännande.
+Inloggade användare når `/mallbibliotek` för att förhandsgranska och ladda ner svenska eller engelska versioner av den 8-sidiga spelarrapportmallen eller den 16-sidiga motståndarrapportmallen. Scouter och administratörer kan därifrån ladda upp en färdig PDF till en redigerbar rapport för rätt uppdrag, match och klubb. Samma roll- och klubbkontroller gäller som i rapportflödet, och klubben ser filen först efter godkännande.
 
 PDF-bilagor lagras tillsammans med övrig beständig appdata under `/opt/andrablicken/data` på appservern. En separat filserver behövs inte för pilotens nuvarande eninstansdrift. Vid horisontell skalning ska filerna flyttas till delad objektlagring innan fler appinstanser startas.
 

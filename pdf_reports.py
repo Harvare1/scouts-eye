@@ -399,6 +399,7 @@ def render_course_certificate_pdf(name,course_title,issued_at,code,verification_
 
 if __name__=='__main__':
     target=Path(__file__).parent/'static'
-    (target/'spelarrapport-mall.pdf').write_bytes(render_pdf('player'))
-    (target/'motstandarrapport-mall.pdf').write_bytes(render_pdf('opposition'))
-    print('Created PDFs')
+    for kind, stem in (('player', 'spelarrapport-mall'), ('opposition', 'motstandarrapport-mall')):
+        for language, suffix in (('sv', ''), ('en', '-en')):
+            (target / f'{stem}{suffix}.pdf').write_bytes(render_pdf(kind, language=language))
+    print('Created Swedish and English templates for both report types')
